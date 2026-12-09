@@ -20,15 +20,6 @@ button.secondary{background:#393747;color:white}
 #result{font-size:25px;text-align:center;overflow-wrap:anywhere;margin:20px 0}
 .note{font-size:12px;color:#aaa;line-height:1.7}
 .hidden{display:none}
-.oracle-card{position:relative;overflow:hidden;max-width:330px;margin:18px auto 10px;padding:14px;border:2px solid #c5a66a;border-radius:12px;background:linear-gradient(160deg,#171b39,#282344 55%,#11152d);box-shadow:0 0 0 5px #171525,0 0 0 6px #927343,0 14px 32px #0009;text-align:center}
-.oracle-inner{position:relative;border:1px solid #a98b58;padding:13px 12px 15px;background:radial-gradient(circle at 50% 35%,#49416b 0%,#22213e 44%,#14182f 100%)}
-.oracle-kicker{font:10px Arial,sans-serif;letter-spacing:4px;color:#d9bd80}
-.oracle-title{font-size:23px;letter-spacing:5px;color:#f0dcae;margin:5px 0 0;text-shadow:0 0 12px #e7c98788}
-.oracle-art{display:block;width:100%;height:132px;margin:0 auto}
-.oracle-caption{font-size:11px;letter-spacing:2px;color:#d9c18c;margin:0 0 8px}
-.qr-label{font:10px Arial,sans-serif;letter-spacing:2px;color:#e4d4ad;margin-top:8px}
-.oracle-foot{font:9px Arial,sans-serif;letter-spacing:2px;color:#b9a77e;margin-top:9px}
-#qrArea>p:first-child{font-size:13px;color:#d9c18c;text-align:center;letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -37,8 +28,8 @@ button.secondary{background:#393747;color:white}
 <p class="sub">あなたの番号を、魔法の予言に。</p>
 
 <section class="card">
-<h2>① 参加者：番号をQRにする</h2>
-<p>タロット画像と電話番号から、秘密の予言カードを作ります。</p>
+<h2>① 参加者：秘密の予言カードを作る</h2>
+<p>タロット画像の絵柄はそのまま。電話番号だけを、目に見えない形で画像に埋め込みます。</p>
 <div id="phoneEntry">
 <label for="cardImage">① タロット画像を選択</label>
 <input id="cardImage" type="file" accept="image/*">
@@ -46,11 +37,11 @@ button.secondary{background:#393747;color:white}
 <input id="phone" type="tel" inputmode="tel" placeholder="例：09012345678">
 <button onclick="makeSecretCard()">写真の予言カードを作る</button>
 </div>
-<div id="qrArea" class="hidden">
-<p>この写真カードを保存して、マジシャンに渡してください。</p>
+<div id="cardResult" class="hidden">
+<p>完成した予言カードを保存して、マジシャンに渡してください。</p>
 <img id="photoPreview" alt="電話番号を秘密に埋め込んだ予言カード">
 <button onclick="downloadCard()">予言カードを保存</button>
-<p class="note">電話番号は画像の画素に目に見えない形で埋め込まれます。QRコードは表示されません。</p>
+<p class="note">絵の上にQRコードや四角い模様は描きません。秘密情報は画素のごく小さな差に埋め込みます。</p>
 </div>
 
 </section>
@@ -67,7 +58,7 @@ button.secondary{background:#393747;color:white}
 </div>
 <p class="note">SNSや写真アプリで再保存・加工すると秘密情報が消える場合があります。保存したPNGファイルそのものを渡してください。</p>
 </section>
-<p class="note">このアプリは番号をサーバーに送信・保存しません。秘密情報はPNG画像内に埋め込まれ、同じ画像ファイルを読み込んで復元します。</p>
+<p class="note">電話番号はサーバーへ送信しません。秘密情報は保存したPNG画像そのものに埋め込まれます。画像を加工・圧縮せず、そのままマジシャンに渡してください。</p>
 </main>
 
 <script>
@@ -100,7 +91,7 @@ async function makeSecretCard(){
   const data=ctx.getImageData(0,0,canvas.width,canvas.height);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);
   secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw new Error("PNG画像を作成できませんでした。");
   document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);
-  document.getElementById("qrArea").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phoneEntry").remove();
+  document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phoneEntry").remove();
  }catch(e){alert(e.message||"カードを作成できませんでした。");}
 }
 function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="secret-tarot-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
