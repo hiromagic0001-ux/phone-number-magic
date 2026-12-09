@@ -71,8 +71,9 @@ function makeQR(){
  currentNumber=p;
  document.getElementById("qrcode").innerHTML="";
  document.getElementById("qrArea").classList.remove("hidden");
- document.getElementById("phoneEntry").classList.add("hidden");
+ const entry=document.getElementById("phoneEntry");
  document.getElementById("phone").value="";
+ entry.remove();
  new QRCode(document.getElementById("qrcode"),{
   text:p,width:220,height:220,
   correctLevel:QRCode.CorrectLevel.M
