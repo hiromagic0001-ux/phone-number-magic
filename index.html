@@ -25,11 +25,13 @@
 
 </div></section>
 <section class="panel" id="magician">
-<h2>マジシャン専用</h2><p>受け取ったカード画像を選ぶと、隠された電話番号を読み取れます。</p>
-<input id="secretImage" type="file" accept="image/png">
-<button onclick="readSecretCard()">秘密を読み取る</button>
+<h2>マジシャン専用カメラ</h2><p>相手が表示しているタロットカードを、その場でカメラに映してください。画像ファイルの受け渡しは不要です。</p>
+<video id="camera" playsinline autoplay muted style="display:block;width:100%;max-height:55vh;background:#080810;border:1px solid #b9955a;border-radius:10px;object-fit:contain"></video>
+<button id="startCamera" onclick="startMagicCamera()">カメラを起動</button>
+<button id="captureButton" onclick="captureMagicCard()" disabled>カードを読み取る</button>
+<canvas id="captureCanvas" class="hidden"></canvas>
 <div id="answer" class="hidden"><p style="text-align:center">カードが告げる番号</p><div id="result"></div><button onclick="copyNumber()">番号をコピー</button></div>
-<p class="note">読み取りには、保存したPNG画像そのものを使用してください。画像の加工・圧縮・スクリーンショットでは秘密情報が失われます。</p>
+<p class="note">カードを画面いっぱいに映し、枠内に収めてください。カメラ撮影では画面の反射・ピント・圧縮の影響で読み取れない場合があります。</p>
 </section>
 <p class="note">電話番号はサーバーへ送信されません。カード画像の画素に目では分からない形で埋め込みます。これは画像内への秘匿であり、暗号化ではありません。</p>
 </main>
@@ -85,6 +87,8 @@ function loadImage(src){return new Promise((resolve,reject)=>{const img=new Imag
 async function makeSecretCard(){const phone=document.getElementById("phone").value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return}const btn=document.getElementById("makeButton");btn.disabled=true;try{const img=await loadImage(tarotUrl),canvas=document.createElement("canvas");canvas.width=720;canvas.height=1080;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,720,1080);const data=ctx.getImageData(0,0,720,1080);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden")}catch(e){alert(e.message)}finally{btn.disabled=false}}
 function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="the-moon-secret-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
-async function readSecretCard(){const file=document.getElementById("secretImage").files[0];if(!file){alert("受け取ったPNGカードを選択してください。");return}try{const img=await loadFile(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);const payload=extractPayload(ctx.getImageData(0,0,canvas.width,canvas.height));document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert(e.message)}}
+let magicStream=null;
+async function startMagicCamera(){try{magicStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});const video=document.getElementById("camera");video.srcObject=magicStream;await video.play();document.getElementById("captureButton").disabled=false;document.getElementById("startCamera").textContent="カメラ起動中"}catch(e){alert("カメラを起動できません。ブラウザのカメラ許可とHTTPS接続を確認してください。")}}
+async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const data=ctx.getImageData(0,0,w,h);const payload=extractPayload(data);document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
 async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
 </script></body></html>
