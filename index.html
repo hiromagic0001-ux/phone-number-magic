@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PHONE MAGIC｜秘密の予言</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 0%,#282447 0%,#11101d 58%,#090912 100%);color:#f5e8c8;font-family:Georgia,"Times New Roman",serif;padding:22px}
@@ -14,11 +13,10 @@ h1{text-align:center;color:#e8ce91;letter-spacing:5px;font-size:25px;text-shadow
 .sub{text-align:center;color:#c5b99e;margin-bottom:28px;letter-spacing:2px}
 .card{background:linear-gradient(145deg,#211e35,#171525);border:1px solid #78613d;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 12px 35px #0008}
 h2{font-size:18px;color:#e6c47b}
-input{width:100%;padding:15px;border-radius:9px;border:1px solid #82704e;background:#101019;color:white;font-size:20px}
+input,select{width:100%;padding:15px;border-radius:9px;border:1px solid #82704e;background:#101019;color:white;font-size:20px}
 button{width:100%;padding:15px;border:1px solid #e3c47f;border-radius:9px;background:linear-gradient(135deg,#e5c987,#a77b3e);color:#17120a;font-size:16px;font-weight:bold;margin-top:14px}
 button.secondary{background:#393747;color:white}
-#qrcode{background:transparent;padding:0;width:max-content;margin:10px auto 8px;border:0;border-radius:0;filter:drop-shadow(0 0 9px #d7b86b55);border-radius:3px;overflow:hidden}
-#qrcode canvas{display:block;width:260px;height:260px;max-width:100%;image-rendering:pixelated}
+#photoPreview{display:block;width:100%;max-width:280px;margin:12px auto;border:2px solid #c5a66a;border-radius:8px;box-shadow:0 8px 24px #0009}
 #result{font-size:25px;text-align:center;overflow-wrap:anywhere;margin:20px 0}
 .note{font-size:12px;color:#aaa;line-height:1.7}
 .hidden{display:none}
@@ -40,155 +38,81 @@ button.secondary{background:#393747;color:white}
 
 <section class="card">
 <h2>① 参加者：番号をQRにする</h2>
-<p>自分の電話番号を入力してください。</p>
+<p>タロット画像と電話番号から、秘密の予言カードを作ります。</p>
 <div id="phoneEntry">
+<label for="cardImage">① タロット画像を選択</label>
+<input id="cardImage" type="file" accept="image/*">
+<label for="phone" style="display:block;margin-top:14px">② 電話番号</label>
 <input id="phone" type="tel" inputmode="tel" placeholder="例：09012345678">
-<button onclick="makeQR()">秘密のQRを作る</button>
+<button onclick="makeSecretCard()">写真の予言カードを作る</button>
 </div>
 <div id="qrArea" class="hidden">
-<p>この予言のカードを、マジシャンに見せてください。</p>
-<div class="oracle-card">
- <div class="oracle-inner">
-  <div class="oracle-kicker">ARCANA · No. XVIII</div>
-  <div class="oracle-title">THE ORACLE</div>
-  <svg class="oracle-art" viewBox="0 0 280 150" role="img" aria-label="月と星の神秘的なタロットイラスト">
-   <defs>
-    <radialGradient id="moonGlow"><stop stop-color="#fff2c7" stop-opacity=".9"/><stop offset="1" stop-color="#d9b66f" stop-opacity="0"/></radialGradient>
-    <linearGradient id="moonGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0bd"/><stop offset="1" stop-color="#b88b4e"/></linearGradient>
-   </defs>
-   <circle cx="140" cy="65" r="62" fill="url(#moonGlow)" opacity=".45"/>
-   <path d="M151 17a48 48 0 1 0 39 77 42 42 0 0 1-39-77Z" fill="url(#moonGold)" stroke="#f5dfaa" stroke-width="1.4"/>
-   <path d="M42 115 Q140 74 238 115" fill="none" stroke="#c9a96d" stroke-width="1"/>
-   <path d="M58 128 Q140 92 222 128" fill="none" stroke="#8f754d" stroke-width="1"/>
-   <g fill="#f4dfad">
-    <path d="M55 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
-    <path d="M218 27l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
-    <path d="M88 78l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
-    <circle cx="201" cy="82" r="2"/><circle cx="77" cy="52" r="1.7"/><circle cx="231" cy="58" r="1.5"/>
-   </g>
-   <g fill="none" stroke="#d6b777" stroke-width="1.2">
-    <path d="M22 65h25m-12-12v24M233 65h25m-12-12v24"/>
-    <path d="M140 5v12m-6-6h12M140 132v12m-6-6h12"/>
-   </g>
-  </svg>
-  <div class="oracle-caption">月が告げる、あなただけの予言</div>
-  <div id="qrcode"></div>
-  <div class="qr-label">THE SECRET IS WITHIN</div>
-  <div class="oracle-foot">✦ TRUST THE MAGIC ✦</div>
- </div>
+<p>この写真カードを保存して、マジシャンに渡してください。</p>
+<img id="photoPreview" alt="電話番号を秘密に埋め込んだ予言カード">
+<button onclick="downloadCard()">予言カードを保存</button>
+<p class="note">電話番号は画像の画素に目に見えない形で埋め込まれます。QRコードは表示されません。</p>
 </div>
-<p class="note">カード内の小さな紋章を読み取ってください。電話番号はQRに含まれ、サーバーには保存されません。</p>
-</div>
+
 </section>
 
 <section class="card">
-<h2>② マジシャン：QRを読み取る</h2>
-<p>参加者が表示したQRコードをカメラで読み取ります。</p>
-<button onclick="startScan()">カメラを起動する</button>
-<div id="reader" style="margin-top:16px"></div>
+<h2>② マジシャン：予言カードを解読</h2>
+<p>参加者から受け取った予言カードのPNG画像を選択してください。</p>
+<input id="secretImage" type="file" accept="image/png,image/*">
+<button onclick="readSecretCard()">カードから番号を読み取る</button>
 <div id="answer" class="hidden">
-<p style="text-align:center">あなたの予言した番号は……</p>
+<p style="text-align:center">予言された電話番号は……</p>
 <div id="result"></div>
 <button onclick="copyNumber()">番号をコピー</button>
 </div>
-<button class="secondary" onclick="stopScan()">カメラを停止</button>
+<p class="note">SNSや写真アプリで再保存・加工すると秘密情報が消える場合があります。保存したPNGファイルそのものを渡してください。</p>
 </section>
-<p class="note">このアプリは入力した番号をサーバーに送信・保存しません。QRコードを読み取った端末には番号が表示されます。カメラ利用にはHTTPS接続と許可が必要です。</p>
+<p class="note">このアプリは番号をサーバーに送信・保存しません。秘密情報はPNG画像内に埋め込まれ、同じ画像ファイルを読み込んで復元します。</p>
 </main>
 
 <script>
-let scanner=null;
-let currentNumber="";
-
-function makeQR(){
- const p=document.getElementById("phone").value.trim();
- if(!/^[0-9+\-() ]{10,20}$/.test(p)){
-  alert("電話番号を正しく入力してください。");
-  return;
- }
- if(!confirm("この電話番号をQRコードに含めます。マジシャンに共有してよいですか？"))return;
- currentNumber=p;
- document.getElementById("qrcode").innerHTML="";
- document.getElementById("qrArea").classList.remove("hidden");
- const entry=document.getElementById("phoneEntry");
- document.getElementById("phone").value="";
- entry.remove();
- const qr = new QRCode(document.getElementById("qrcode"),{
-  text:p,width:260,height:260,
-  correctLevel:QRCode.CorrectLevel.M
- });
- // QRの白黒タイルを、星座のような金色の紋章に描き直す
- requestAnimationFrame(()=>{
-  const matrix=qr._oQRCode;
-  if(!matrix)return;
-  const count=matrix.getModuleCount();
-  // QR規格に必要な4モジュール分の余白を確保
-  const size=300, quiet=4, cell=size/(count+quiet*2);
-  const art=document.createElement("canvas");
-  art.width=size; art.height=size;
-  const ctx=art.getContext("2d");
-  // 白黒ではなく、カードになじむ古金色の紙と夜紺の紋章
-  ctx.fillStyle="#f0dfb5";
-  ctx.fillRect(0,0,size,size);
-  ctx.fillStyle="#24213e";
-  for(let y=0;y<count;y++){
-   for(let x=0;x<count;x++){
-    if(!matrix.isDark(y,x))continue;
-    const finder=(x<7&&y<7)||(x>=count-7&&y<7)||(x<7&&y>=count-7);
-    const px=(quiet+x)*cell, py=(quiet+y)*cell;
-    if(finder){
-     // 3つの位置検出パターンは角を丸めず規格どおりに保持
-     ctx.fillRect(Math.floor(px),Math.floor(py),Math.ceil(cell),Math.ceil(cell));
-    }else{
-     // 通常データ部分だけ星粒のような丸い点にする
-     ctx.beginPath();
-     ctx.arc(px+cell/2,py+cell/2,cell*0.43,0,Math.PI*2);
-     ctx.fill();
-    }
-   }
-  }
-  const host=document.getElementById("qrcode");
-  host.innerHTML="";
-  host.appendChild(art);
- });
+let secretBlob=null;
+const enc=new TextEncoder(), dec=new TextDecoder();
+function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits;}
+function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v);}return new Uint8Array(out);}
+function writePayload(imageData,payload){
+ const header=new Uint8Array([80,77,71,49,(payload.length>>8)&255,payload.length&255]);
+ const bits=bytesToBits(new Uint8Array([...header,...payload])),d=imageData.data;
+ if(bits.length>d.length/4*3)throw new Error("画像が小さすぎます。");
+ let k=0;for(let i=0;i<d.length&&k<bits.length;i+=4)for(let ch=0;ch<3&&k<bits.length;ch++,k++)d[i+ch]=(d[i+ch]&254)|bits[k];
 }
-
-async function startScan(){
- if(scanner)return;
- scanner=new Html5Qrcode("reader");
+function extractPayload(imageData){
+ const d=imageData.data,bits=[];for(let i=0;i<d.length&&bits.length<48;i+=4)for(let ch=0;ch<3&&bits.length<48;ch++)bits.push(d[i+ch]&1);
+ const h=bitsToBytes(bits),n=(h[4]<<8)|h[5];
+ if(h[0]!==80||h[1]!==77||h[2]!==71||h[3]!==49||!n||n>128)throw new Error("秘密データが見つかりません。元のPNG画像を選択してください。");
+ const all=[];let k=0;for(let i=0;i<d.length&&k<(6+n)*8;i+=4)for(let ch=0;ch<3&&k<(6+n)*8;ch++,k++)all.push(d[i+ch]&1);
+ return bitsToBytes(all).slice(6,6+n);
+}
+function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>reject(new Error("画像を開けませんでした。"));img.src=url;});}
+async function makeSecretCard(){
+ const phone=document.getElementById("phone").value.trim(),file=document.getElementById("cardImage").files[0];
+ if(!/^[0-9+\-() ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return;}
+ if(!file){alert("タロット画像を選択してください。");return;}
+ if(!confirm("電話番号を画像に秘密に埋め込みます。続けますか？"))return;
  try{
-  await scanner.start(
-   {facingMode:"environment"},
-   {fps:10,qrbox:{width:230,height:230}},
-   async text=>{
-    document.getElementById("result").textContent=text;
-    document.getElementById("answer").classList.remove("hidden");
-    await stopScan();
-   },
-   ()=>{}
-  );
- }catch(e){
-  scanner=null;
-  alert("カメラを起動できません。HTTPS接続とカメラ許可を確認してください。");
- }
+  const img=await loadImage(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+  const data=ctx.getImageData(0,0,canvas.width,canvas.height);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);
+  secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw new Error("PNG画像を作成できませんでした。");
+  document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);
+  document.getElementById("qrArea").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phoneEntry").remove();
+ }catch(e){alert(e.message||"カードを作成できませんでした。");}
 }
-
-async function stopScan(){
- if(scanner){
-  try{await scanner.stop();}catch(e){}
-  try{await scanner.clear();}catch(e){}
-  scanner=null;
- }
+function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="secret-tarot-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+async function readSecretCard(){
+ const file=document.getElementById("secretImage").files[0];if(!file){alert("予言カードの画像を選択してください。");return;}
+ try{const img=await loadImage(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+ const payload=extractPayload(ctx.getImageData(0,0,canvas.width,canvas.height));
+ document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden");
+ }catch(e){alert(e.message||"カードを解読できませんでした。");}
 }
-
-async function copyNumber(){
- try{
-  await navigator.clipboard.writeText(document.getElementById("result").textContent);
-  alert("番号をコピーしました。");
- }catch(e){
-  alert("コピーできませんでした。番号を長押ししてコピーしてください。");
- }
-}
+async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。");}catch(e){alert("コピーできませんでした。番号を長押ししてコピーしてください。");}}
 </script>
 </body>
 </html>
