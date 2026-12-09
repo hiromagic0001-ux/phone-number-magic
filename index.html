@@ -3,107 +3,85 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PHONE MAGIC｜秘密の予言</title>
-
+<title>電話番号の魔法｜月のタロット</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at 50% 0%,#282447 0%,#11101d 58%,#090912 100%);color:#f5e8c8;font-family:Georgia,"Times New Roman",serif;padding:22px}
-main{max-width:480px;margin:auto}
-h1{text-align:center;color:#e8ce91;letter-spacing:5px;font-size:25px;text-shadow:0 0 18px #b89b68}
-.sub{text-align:center;color:#c5b99e;margin-bottom:28px;letter-spacing:2px}
-.card{background:linear-gradient(145deg,#211e35,#171525);border:1px solid #78613d;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 12px 35px #0008}
-h2{font-size:18px;color:#e6c47b}
-input,select{width:100%;padding:15px;border-radius:9px;border:1px solid #82704e;background:#101019;color:white;font-size:20px}
-button{width:100%;padding:15px;border:1px solid #e3c47f;border-radius:9px;background:linear-gradient(135deg,#e5c987,#a77b3e);color:#17120a;font-size:16px;font-weight:bold;margin-top:14px}
-button.secondary{background:#393747;color:white}
-#photoPreview{display:block;width:100%;max-width:280px;margin:12px auto;border:2px solid #c5a66a;border-radius:8px;box-shadow:0 8px 24px #0009}
-#result{font-size:25px;text-align:center;overflow-wrap:anywhere;margin:20px 0}
-.note{font-size:12px;color:#aaa;line-height:1.7}
-.hidden{display:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px 16px 40px;background:radial-gradient(ellipse at 50% 0%,#30294a,#11101d 65%,#080810);color:#f5e8c8;font-family:Georgia,"Times New Roman",serif}main{max-width:460px;margin:auto}h1{text-align:center;color:#e9d19b;letter-spacing:5px;font-size:25px;margin:8px 0}.sub{text-align:center;color:#c9b98f;margin:0 0 24px;letter-spacing:1.5px}.panel{background:linear-gradient(145deg,#211e35,#171525);border:1px solid #78613d;border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 12px 35px #0008}h2{font-size:18px;color:#e6c47b;margin:0 0 12px}p{line-height:1.7}label{display:block;margin:18px 0 8px}input{width:100%;padding:15px;border-radius:9px;border:1px solid #82704e;background:#101019;color:white;font-size:20px}button{width:100%;padding:15px;border:1px solid #e3c47f;border-radius:9px;background:linear-gradient(135deg,#e5c987,#a77b3e);color:#17120a;font-size:16px;font-weight:bold;margin-top:14px}#photoPreview{display:block;width:min(100%,300px);margin:18px auto;border:2px solid #c5a66a;border-radius:5px;box-shadow:0 8px 24px #0009}.hidden{display:none}.note{font-size:12px;color:#aaa;line-height:1.7}#result{font-size:25px;text-align:center;overflow-wrap:anywhere;margin:20px 0}
 </style>
 </head>
-<body>
-<main>
-<h1>PHONE MAGIC</h1>
-<p class="sub">あなたの番号を、魔法の予言に。</p>
-
-<section class="card">
-<h2>① 参加者：秘密の予言カードを作る</h2>
-<p>タロット画像の絵柄はそのまま。電話番号だけを、目に見えない形で画像に埋め込みます。</p>
-<div id="phoneEntry">
-<label for="cardImage">① タロット画像を選択</label>
-<input id="cardImage" type="file" accept="image/*">
-<label for="phone" style="display:block;margin-top:14px">② 電話番号</label>
-<input id="phone" type="tel" inputmode="tel" placeholder="例：09012345678">
-<button onclick="makeSecretCard()">写真の予言カードを作る</button>
-</div>
+<body><main>
+<h1>THE MAGIC OF THE MOON</h1><p class="sub">月が、あなたの秘密を知っている。</p>
+<section class="panel" id="participant">
+<h2>あなたの電話番号を入力してください</h2>
+<p>番号を入力するだけで、秘密を宿したタロットカードが現れます。</p>
+<label for="phone">電話番号</label>
+<input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="電話番号を入力">
+<button id="makeButton" onclick="makeSecretCard()">カードをめくる</button>
 <div id="cardResult" class="hidden">
-<p>完成した予言カードを保存して、マジシャンに渡してください。</p>
-<img id="photoPreview" alt="電話番号を秘密に埋め込んだ予言カード">
-<button onclick="downloadCard()">予言カードを保存</button>
-<p class="note">絵の上にQRコードや四角い模様は描きません。秘密情報は画素のごく小さな差に埋め込みます。</p>
-</div>
-
+<p style="text-align:center">あなたの秘密を宿した一枚です。</p>
+<img id="photoPreview" alt="月のタロットカード">
+<button onclick="downloadCard()">カードを保存</button>
+</div></section>
+<section class="panel">
+<h2>マジシャン専用</h2><p>受け取ったカード画像を選ぶと、隠された電話番号を読み取れます。</p>
+<input id="secretImage" type="file" accept="image/png">
+<button onclick="readSecretCard()">秘密を読み取る</button>
+<div id="answer" class="hidden"><p style="text-align:center">カードが告げる番号</p><div id="result"></div><button onclick="copyNumber()">番号をコピー</button></div>
+<p class="note">読み取りには、保存したPNG画像そのものを使用してください。画像の加工・圧縮・スクリーンショットでは秘密情報が失われます。</p>
 </section>
-
-<section class="card">
-<h2>② マジシャン：予言カードを解読</h2>
-<p>参加者から受け取った予言カードのPNG画像を選択してください。</p>
-<input id="secretImage" type="file" accept="image/png,image/*">
-<button onclick="readSecretCard()">カードから番号を読み取る</button>
-<div id="answer" class="hidden">
-<p style="text-align:center">予言された電話番号は……</p>
-<div id="result"></div>
-<button onclick="copyNumber()">番号をコピー</button>
-</div>
-<p class="note">SNSや写真アプリで再保存・加工すると秘密情報が消える場合があります。保存したPNGファイルそのものを渡してください。</p>
-</section>
-<p class="note">電話番号はサーバーへ送信しません。秘密情報は保存したPNG画像そのものに埋め込まれます。画像を加工・圧縮せず、そのままマジシャンに渡してください。</p>
+<p class="note">電話番号はサーバーへ送信されません。カード画像の画素に目では分からない形で埋め込みます。これは画像内への秘匿であり、暗号化ではありません。</p>
 </main>
-
 <script>
 let secretBlob=null;
-const enc=new TextEncoder(), dec=new TextDecoder();
-function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits;}
-function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v);}return new Uint8Array(out);}
-function writePayload(imageData,payload){
- const header=new Uint8Array([80,77,71,49,(payload.length>>8)&255,payload.length&255]);
- const bits=bytesToBits(new Uint8Array([...header,...payload])),d=imageData.data;
- if(bits.length>d.length/4*3)throw new Error("画像が小さすぎます。");
- let k=0;for(let i=0;i<d.length&&k<bits.length;i+=4)for(let ch=0;ch<3&&k<bits.length;ch++,k++)d[i+ch]=(d[i+ch]&254)|bits[k];
-}
-function extractPayload(imageData){
- const d=imageData.data,bits=[];for(let i=0;i<d.length&&bits.length<48;i+=4)for(let ch=0;ch<3&&bits.length<48;ch++)bits.push(d[i+ch]&1);
- const h=bitsToBytes(bits),n=(h[4]<<8)|h[5];
- if(h[0]!==80||h[1]!==77||h[2]!==71||h[3]!==49||!n||n>128)throw new Error("秘密データが見つかりません。元のPNG画像を選択してください。");
- const all=[];let k=0;for(let i=0;i<d.length&&k<(6+n)*8;i+=4)for(let ch=0;ch<3&&k<(6+n)*8;ch++,k++)all.push(d[i+ch]&1);
- return bitsToBytes(all).slice(6,6+n);
-}
-function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>reject(new Error("画像を開けませんでした。"));img.src=url;});}
-async function makeSecretCard(){
- const phone=document.getElementById("phone").value.trim(),file=document.getElementById("cardImage").files[0];
- if(!/^[0-9+\-() ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return;}
- if(!file){alert("タロット画像を選択してください。");return;}
- if(!confirm("電話番号を画像に秘密に埋め込みます。続けますか？"))return;
- try{
-  const img=await loadImage(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-  const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
-  const data=ctx.getImageData(0,0,canvas.width,canvas.height);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);
-  secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw new Error("PNG画像を作成できませんでした。");
-  document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);
-  document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phoneEntry").remove();
- }catch(e){alert(e.message||"カードを作成できませんでした。");}
-}
-function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="secret-tarot-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
-async function readSecretCard(){
- const file=document.getElementById("secretImage").files[0];if(!file){alert("予言カードの画像を選択してください。");return;}
- try{const img=await loadImage(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
- const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
- const payload=extractPayload(ctx.getImageData(0,0,canvas.width,canvas.height));
- document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden");
- }catch(e){alert(e.message||"カードを解読できませんでした。");}
-}
-async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。");}catch(e){alert("コピーできませんでした。番号を長押ししてコピーしてください。");}}
-</script>
-</body>
-</html>
+const enc=new TextEncoder(),dec=new TextDecoder();
+const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080" viewBox="0 0 720 1080">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101b3c"/><stop offset=".55" stop-color="#27345a"/><stop offset="1" stop-color="#090e24"/></linearGradient>
+ <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff0b7"/><stop offset=".5" stop-color="#c79b50"/><stop offset="1" stop-color="#76502d"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#fff9d8"/><stop offset=".72" stop-color="#e8d69c"/><stop offset="1" stop-color="#ad8d55"/></radialGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#52658a"/><stop offset="1" stop-color="#111a37"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+</defs>
+<rect width="720" height="1080" fill="#090b18"/><rect x="17" y="17" width="686" height="1046" rx="12" fill="url(#bg)" stroke="url(#gold)" stroke-width="9"/><rect x="34" y="34" width="652" height="1012" rx="7" fill="none" stroke="#e7cc8b" stroke-width="2"/>
+<path d="M55 150 Q360 80 665 150 M55 920 Q360 990 665 920" fill="none" stroke="#b9955a" stroke-width="2" opacity=".7"/>
+<text x="360" y="105" text-anchor="middle" fill="#f1dba4" font-family="serif" font-size="43" letter-spacing="12">XVIII</text>
+<!-- stars -->
+<g fill="#f7e7b5"><circle cx="105" cy="225" r="4"/><circle cx="175" cy="170" r="3"/><circle cx="555" cy="180" r="4"/><circle cx="620" cy="270" r="3"/><circle cx="490" cy="330" r="3"/><circle cx="230" cy="330" r="2"/><circle cx="130" cy="410" r="2"/><circle cx="590" cy="430" r="2"/><circle cx="360" cy="205" r="3"/></g>
+<g stroke="#e8d39b" stroke-width="3" opacity=".8"><path d="M105 190v28m-14-14h28 M555 145v30m-15-15h30 M620 235v24m-12-12h24"/></g>
+<!-- moon halo and face -->
+<circle cx="360" cy="350" r="154" fill="#e8d69c" opacity=".12" filter="url(#glow)"/>
+<circle cx="360" cy="350" r="126" fill="url(#moon)" stroke="#f6e5b2" stroke-width="5"/>
+<path d="M398 236 C330 252 300 327 324 394 C344 451 408 476 459 440 C422 477 356 489 307 446 C245 392 258 292 322 250 C346 234 373 228 398 236Z" fill="#263253" opacity=".96"/>
+<path d="M335 320q18-14 35 0 M340 367q20 15 40 0 M357 385q-5 20-19 27" fill="none" stroke="#c6ad78" stroke-width="5" stroke-linecap="round"/>
+<circle cx="348" cy="335" r="5" fill="#c6ad78"/>
+<!-- towers -->
+<g fill="#11182e" stroke="#c5a36a" stroke-width="5"><path d="M75 590V405h90v185z M65 405l55-65 55 65z M555 590V405h90v185z M545 405l55-65 55 65z"/></g>
+<g stroke="#d7b879" stroke-width="3" fill="none"><path d="M95 455h50 M95 485h50 M575 455h50 M575 485h50"/></g>
+<!-- distant mountains -->
+<path d="M35 650L155 515l90 108 105-155 110 155 95-118 130 145v230H35Z" fill="#182442" stroke="#8d805f" stroke-width="3"/>
+<!-- winding path -->
+<path d="M300 1080 C275 930 430 850 365 740 C330 680 300 640 360 575 C420 640 390 680 355 740 C290 850 445 930 420 1080Z" fill="#b9a17a" opacity=".8"/>
+<path d="M360 585 C330 690 410 700 355 790 C305 875 400 930 360 1080" fill="none" stroke="#f1dba4" stroke-width="5" opacity=".5"/>
+<!-- water -->
+<path d="M35 680 Q150 650 260 690 T480 690 T685 680V930H35Z" fill="url(#water)" opacity=".9"/>
+<g stroke="#b8b5a0" stroke-width="3" opacity=".55" fill="none"><path d="M70 735q75-18 150 0t150 0t150 0t120 0 M80 790q60-12 120 0t120 0 M440 825q75-14 150 0"/></g>
+<!-- two guardian hounds -->
+<g fill="#d4bd8d" stroke="#332d39" stroke-width="5"><path d="M145 715l-18-52 40 26 30-22 2 54q28 35 4 70h-76q-28-35 18-76z"/><path d="M510 715l-18-52 40 26 30-22 2 54q28 35 4 70h-76q-28-35 18-76z"/></g>
+<g fill="#171b2c"><circle cx="169" cy="720" r="5"/><circle cx="534" cy="720" r="5"/></g>
+<!-- foreground flowers -->
+<g fill="#d9bd82"><path d="M75 910q-25-35 0-45q25 10 0 45m0 0q-20 20-38 5q7-22 38-5m0 0q28-17 39 5q-18 17-39-5"/><path d="M640 900q-25-35 0-45q25 10 0 45m0 0q-20 20-38 5q7-22 38-5m0 0q28-17 39 5q-18 17-39-5"/></g>
+<path d="M55 955H665" stroke="#c9a96e" stroke-width="3"/>
+<text x="360" y="1005" text-anchor="middle" fill="#f1dba4" font-family="serif" font-size="54" letter-spacing="10">THE MOON</text>
+<text x="360" y="1032" text-anchor="middle" fill="#c4aa77" font-family="serif" font-size="13" letter-spacing="5">THE SECRET IS WITHIN</text>
+</svg>`;
+const tarotUrl="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(tarotSvg);
+function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
+function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
+function writePayload(imageData,payload){const header=new Uint8Array([80,77,71,49,(payload.length>>8)&255,payload.length&255]);const bits=bytesToBits(new Uint8Array([...header,...payload])),d=imageData.data;if(bits.length>d.length/4*3)throw Error("カードに番号を記録できません。");let k=0;for(let i=0;i<d.length&&k<bits.length;i+=4)for(let ch=0;ch<3&&k<bits.length;ch++,k++)d[i+ch]=(d[i+ch]&254)|bits[k]}
+function extractPayload(imageData){const d=imageData.data,bits=[];for(let i=0;i<d.length&&bits.length<48;i+=4)for(let ch=0;ch<3&&bits.length<48;ch++)bits.push(d[i+ch]&1);const h=bitsToBytes(bits),n=(h[4]<<8)|h[5];if(h[0]!==80||h[1]!==77||h[2]!==71||h[3]!==49||!n||n>128)throw Error("秘密データが見つかりません。保存した元のPNG画像を選択してください。");const all=[];let k=0;for(let i=0;i<d.length&&k<(6+n)*8;i+=4)for(let ch=0;ch<3&&k<(6+n)*8;ch++,k++)all.push(d[i+ch]&1);return bitsToBytes(all).slice(6,6+n)}
+function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
+async function makeSecretCard(){const phone=document.getElementById("phone").value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return}const btn=document.getElementById("makeButton");btn.disabled=true;try{const img=await loadImage(tarotUrl),canvas=document.createElement("canvas");canvas.width=720;canvas.height=1080;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,720,1080);const data=ctx.getImageData(0,0,720,1080);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden")}catch(e){alert(e.message)}finally{btn.disabled=false}}
+function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="the-moon-secret-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
+async function readSecretCard(){const file=document.getElementById("secretImage").files[0];if(!file){alert("受け取ったPNGカードを選択してください。");return}try{const img=await loadFile(file),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);const payload=extractPayload(ctx.getImageData(0,0,canvas.width,canvas.height));document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert(e.message)}}
+async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
+</script></body></html>
