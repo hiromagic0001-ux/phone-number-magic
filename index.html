@@ -31,8 +31,10 @@ button.secondary{background:#393747;color:white}
 <section class="card">
 <h2>① 参加者：番号をQRにする</h2>
 <p>自分の電話番号を入力してください。</p>
+<div id="phoneEntry">
 <input id="phone" type="tel" inputmode="tel" placeholder="例：09012345678">
 <button onclick="makeQR()">秘密のQRを作る</button>
+</div>
 <div id="qrArea" class="hidden">
 <p style="text-align:center">このQRをマジシャンに見せてください。</p>
 <div id="qrcode"></div>
@@ -69,6 +71,8 @@ function makeQR(){
  currentNumber=p;
  document.getElementById("qrcode").innerHTML="";
  document.getElementById("qrArea").classList.remove("hidden");
+ document.getElementById("phoneEntry").classList.add("hidden");
+ document.getElementById("phone").value="";
  new QRCode(document.getElementById("qrcode"),{
   text:p,width:220,height:220,
   correctLevel:QRCode.CorrectLevel.M
