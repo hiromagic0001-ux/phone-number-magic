@@ -17,7 +17,7 @@ h2{font-size:18px;color:#e6c47b}
 input{width:100%;padding:15px;border-radius:9px;border:1px solid #82704e;background:#101019;color:white;font-size:20px}
 button{width:100%;padding:15px;border:1px solid #e3c47f;border-radius:9px;background:linear-gradient(135deg,#e5c987,#a77b3e);color:#17120a;font-size:16px;font-weight:bold;margin-top:14px}
 button.secondary{background:#393747;color:white}
-#qrcode{background:transparent;padding:0;width:max-content;margin:10px auto 8px;border:0;border-radius:0;filter:drop-shadow(0 0 9px #d7b86b55)}
+#qrcode{background:transparent;padding:0;width:max-content;margin:10px auto 8px;border:0;border-radius:0;filter:drop-shadow(0 0 9px #d7b86b55);border-radius:3px;overflow:hidden}
 #qrcode canvas{display:block;width:260px;height:260px;max-width:100%;image-rendering:pixelated}
 #result{font-size:25px;text-align:center;overflow-wrap:anywhere;margin:20px 0}
 .note{font-size:12px;color:#aaa;line-height:1.7}
@@ -122,23 +122,27 @@ function makeQR(){
   const matrix=qr._oQRCode;
   if(!matrix)return;
   const count=matrix.getModuleCount();
-  const size=300, quiet=20, cell=(size-quiet*2)/count;
+  // QR規格に必要な4モジュール分の余白を確保
+  const size=300, quiet=4, cell=size/(count+quiet*2);
   const art=document.createElement("canvas");
   art.width=size; art.height=size;
   const ctx=art.getContext("2d");
-  ctx.fillStyle="#24213e";
+  // 白黒ではなく、カードになじむ古金色の紙と夜紺の紋章
+  ctx.fillStyle="#f0dfb5";
   ctx.fillRect(0,0,size,size);
-  ctx.fillStyle="#f0d28c";
+  ctx.fillStyle="#24213e";
   for(let y=0;y<count;y++){
    for(let x=0;x<count;x++){
     if(!matrix.isDark(y,x))continue;
     const finder=(x<7&&y<7)||(x>=count-7&&y<7)||(x<7&&y>=count-7);
-    const px=quiet+x*cell, py=quiet+y*cell;
+    const px=(quiet+x)*cell, py=(quiet+y)*cell;
     if(finder){
-     ctx.fillRect(px,py,Math.ceil(cell),Math.ceil(cell));
+     // 3つの位置検出パターンは角を丸めず規格どおりに保持
+     ctx.fillRect(Math.floor(px),Math.floor(py),Math.ceil(cell),Math.ceil(cell));
     }else{
+     // 通常データ部分だけ星粒のような丸い点にする
      ctx.beginPath();
-     ctx.arc(px+cell/2,py+cell/2,Math.max(1,cell*0.39),0,Math.PI*2);
+     ctx.arc(px+cell/2,py+cell/2,cell*0.43,0,Math.PI*2);
      ctx.fill();
     }
    }
