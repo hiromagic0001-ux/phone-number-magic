@@ -15,16 +15,16 @@
 <h1>THE MAGIC OF THE MOON</h1><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
-<p>番号を入力するだけで、秘密を宿したタロットカードが現れます。</p>
+<p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
 <label for="phone">電話番号</label>
 <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="電話番号を入力">
 <button id="makeButton" onclick="makeSecretCard()">カードをめくる</button>
 <div id="cardResult" class="hidden">
-<p style="text-align:center">あなたの秘密を宿した一枚です。</p>
+<p style="text-align:center">完成したタロットカードです。</p>
 <img id="photoPreview" alt="月のタロットカード">
-<button onclick="downloadCard()">カードを保存</button>
+
 </div></section>
-<section class="panel">
+<section class="panel" id="magician">
 <h2>マジシャン専用</h2><p>受け取ったカード画像を選ぶと、隠された電話番号を読み取れます。</p>
 <input id="secretImage" type="file" accept="image/png">
 <button onclick="readSecretCard()">秘密を読み取る</button>
