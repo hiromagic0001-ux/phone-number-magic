@@ -12,7 +12,7 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:cover;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10</p><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・分散補正</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
 <p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
@@ -102,9 +102,9 @@ function writePayload(imageData,payload){
  const bits=bytesToBits(new Uint8Array([...header,...packed]));
  if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
  const {data:d,width:w,height:h}=imageData;
- // Four-way interleaved repetition gives the camera decoder error tolerance.
+ // Interleaved repetition spreads each bit across the whole card for camera tolerance.
  for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
-  const q=cellRect(bit*REPEATS+repeat,w,h),delta=bits[bit]?13:-13;
+  const q=cellRect(repeat*144+bit,w,h),delta=bits[bit]?13:-13;
   for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
    const i=(y*w+x)*4;
    for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta));
@@ -143,7 +143,7 @@ function extractPayload(imageData,baseline){
  const sorted=[...residuals].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
  const bits=[];
  for(let bit=0;bit<144;bit++){
-  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[bit*REPEATS+repeat]-offset;
+  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[repeat*144+bit]-offset;
   bits.push(score>0?1:0);
  }
  const bytes=bitsToBytes(bits),length=bytes[4],packedLength=Math.ceil(length/2);
@@ -169,7 +169,7 @@ function downloadCard(){if(!secretBlob)return;const a=document.createElement("a"
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
 let magicStream=null;
 async function startMagicCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error("このブラウザではカメラを利用できません。");magicStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});const video=document.getElementById("camera");video.srcObject=magicStream;await video.play();const track=magicStream.getVideoTracks()[0];try{await track.applyConstraints({advanced:[{focusMode:"continuous"},{exposureMode:"continuous"},{whiteBalanceMode:"continuous"}]})}catch(_){}document.getElementById("captureButton").disabled=false;document.getElementById("startCamera").textContent="カメラ起動中"}catch(e){alert(e.message||"カメラを起動できません。ブラウザのカメラ許可とHTTPS接続を確認してください。")}}
-async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.06,-0.04,-0.02,0,0.02,0.04,0.06],zooms=[0.85,0.925,1,1.075,1.15],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
+async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.09,-0.06,-0.03,0,0.03,0.06,0.09],zooms=[0.8,0.9,1,1.1,1.2],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
 async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
 
 /* One handler per button prevents duplicate execution on mobile browsers. */
