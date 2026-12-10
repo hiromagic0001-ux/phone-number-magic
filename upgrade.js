@@ -72,7 +72,7 @@ function warp(src, corners, ix = 6, iy = 6, dx = 0, dy = 0) {
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版8）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版9）";
 /* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
@@ -100,12 +100,12 @@ function readStars(img) {
   }
   if (values[0] > 1) return null;
   const phone = values.slice(1, 11 + values[0]).join("");
-  return check(phone) === values.slice(12).join("") ? phone : null;
+  return phone.startsWith("0") && check(phone) === values.slice(12).join("") ? phone : null;
 }
 makeSecretCard = async () => {
   const input = $("#phone"), status = $("#actionStatus");
   const phone = input.value.replace(/[-\s()]/g, "");
-  if (!/^\d{10,11}$/.test(phone)) { status.textContent = "電話番号を10〜11桁で入力してください。"; return; }
+  if (!/^0\d{9,10}$/.test(phone)) { status.textContent = "0から始まる10〜11桁の電話番号を入力してください。"; return; }
   const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d");
   c.fillStyle = "#08122b";
   c.fillRect(48, 635, 624, 320);
