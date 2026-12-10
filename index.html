@@ -12,7 +12,7 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:cover;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り調整版 2026.12.10</p><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
 <p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
@@ -76,8 +76,19 @@ function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COL
 function luminanceAt(d,i){return .299*d[i]+.587*d[i+1]+.114*d[i+2]}
 function maskSign(x,y){const gx=Math.floor(x/12),gy=Math.floor(y/15);let v=(Math.imul(gx+1,0x9e3779b1)^Math.imul(gy+1,0x85ebca6b)^0x4d414749)|0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);v^=v>>>16;return (v&1)?1:-1}
 function crc16(bytes){let crc=0xffff;for(const b of bytes){crc^=b<<8;for(let i=0;i<8;i++)crc=(crc&0x8000)?((crc<<1)^0x1021):(crc<<1);crc&=0xffff}return crc}
-function writePayload(imageData,payload){const crc=crc16(payload),header=new Uint8Array([80,77,71,52,(payload.length>>8)&255,payload.length&255,(crc>>8)&255,crc&255]);const bits=bytesToBits(new Uint8Array([...header,...payload]));if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");const {data:d,width:w,height:h}=imageData;
- for(let b=0;b<bits.length;b++)for(let r=0;r<REPEATS;r++){const cell=b*REPEATS+r,q=cellRect(cell,w,h),sign=bits[b]?1:-1;for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){const delta=sign*MARK_STRENGTH*maskSign(x,y),i=(y*w+x)*4;for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta))}}
+function writePayload(imageData,payload){
+ const crc=crc16(payload),header=new Uint8Array([80,77,71,53,(payload.length>>8)&255,payload.length&255,(crc>>8)&255,crc&255]);
+ const bits=bytesToBits(new Uint8Array([...header,...payload]));
+ if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
+ const {data:d,width:w,height:h}=imageData;
+ // Low-frequency cell modulation is more resistant to screen scaling and camera blur.
+ for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
+  const q=cellRect(bit*REPEATS+repeat,w,h),delta=bits[bit]?13:-13;
+  for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
+   const i=(y*w+x)*4;
+   for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta));
+  }
+ }
 }
 function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,out){
  if(!out){out=document.createElement("canvas");out.width=360;out.height=540}
@@ -93,9 +104,28 @@ function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,out){
  ctx.drawImage(source,sx,sy,cw,ch,0,0,360,540);
  return ctx.getImageData(0,0,360,540);
 }
-function extractPayload(imageData,baseline){const {data:d,width:w,height:h}=imageData,base=baseline.data,scores=[];for(let cell=0;cell<GRID_COLS*GRID_ROWS;cell++){const q=cellRect(cell,w,h),cw=q.x2-q.x,ch=q.y2-q.y;let sum=0,sumMask=0,maskTotal=0,count=0;for(let y=q.y+1;y<q.y2-1;y++)for(let x=q.x+1;x<q.x2-1;x++){const m=maskSign(x*2,y*2),i=(y*w+x)*4,diff=luminanceAt(d,i)-luminanceAt(base,i);sum+=diff;sumMask+=diff*m;maskTotal+=m;count++}scores.push(sumMask-(sum/count)*maskTotal)}
- const bits=[];for(let bit=0;bit<224;bit++){let score=0;for(let r=0;r<REPEATS;r++)score+=scores[bit*REPEATS+r];bits.push(score>0?1:0)}
- const bytes=bitsToBytes(bits),n=(bytes[4]<<8)|bytes[5];if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==52||!n||n>20)return null;const payload=bytes.slice(8,8+n),got=(bytes[6]<<8)|bytes[7];if(payload.length!==n||crc16(payload)!==got)return null;return payload}
+function extractPayload(imageData,baseline){
+ const {data:d,width:w,height:h}=imageData,base=baseline.data,scores=[];
+ for(let cell=0;cell<GRID_COLS*GRID_ROWS;cell++){
+  const q=cellRect(cell,w,h);let sum=0,count=0;
+  for(let y=q.y+1;y<q.y2-1;y++)for(let x=q.x+1;x<q.x2-1;x++){
+   const i=(y*w+x)*4;sum+=luminanceAt(d,i)-luminanceAt(base,i);count++;
+  }
+  scores.push(count?sum/count:0);
+ }
+ // Compensate for global exposure and brightness shifts.
+ const sorted=[...scores].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
+ const bits=[];
+ for(let bit=0;bit<224;bit++){
+  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=scores[bit*REPEATS+repeat]-offset;
+  bits.push(score>0?1:0);
+ }
+ const bytes=bitsToBytes(bits),n=(bytes[4]<<8)|bytes[5];
+ if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==53||!n||n>20)return null;
+ const payload=bytes.slice(8,8+n),got=(bytes[6]<<8)|bytes[7];
+ if(payload.length!==n||crc16(payload)!==got)return null;
+ return payload;
+}
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
 function verifyEmbeddedPayload(encodedCanvas,originalImage,expectedBytes){
  const baseFull=document.createElement("canvas");baseFull.width=720;baseFull.height=1080;
@@ -113,7 +143,7 @@ function downloadCard(){if(!secretBlob)return;const a=document.createElement("a"
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
 let magicStream=null;
 async function startMagicCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error("このブラウザではカメラを利用できません。");magicStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});const video=document.getElementById("camera");video.srcObject=magicStream;await video.play();const track=magicStream.getVideoTracks()[0];try{await track.applyConstraints({advanced:[{focusMode:"continuous"},{exposureMode:"continuous"},{whiteBalanceMode:"continuous"}]})}catch(_){}document.getElementById("captureButton").disabled=false;document.getElementById("startCamera").textContent="カメラ起動中"}catch(e){alert(e.message||"カメラを起動できません。ブラウザのカメラ許可とHTTPS接続を確認してください。")}}
-async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.02,-0.01,0,0.01,0.02],zooms=[0.94,1,1.06],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
+async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.04,-0.02,0,0.02,0.04],zooms=[0.90,0.95,1,1.05,1.10],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
 async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
 
 /* One handler per button prevents duplicate execution on mobile browsers. */
