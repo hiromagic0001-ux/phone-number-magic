@@ -84,8 +84,10 @@ function extractPayload(imageData,baseline){const {data:d,width:w,height:h}=imag
  const bytes=bitsToBytes(bits),n=(bytes[4]<<8)|bytes[5];if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==52||!n||n>20)return null;const payload=bytes.slice(8,8+n),got=(bytes[6]<<8)|bytes[7];if(payload.length!==n||crc16(payload)!==got)return null;return payload}
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
 function verifyEmbeddedPayload(encodedCanvas,originalImage,expectedBytes){
+ const baseFull=document.createElement("canvas");baseFull.width=720;baseFull.height=1080;
+ const baseFullCtx=baseFull.getContext("2d",{willReadFrequently:true});baseFullCtx.drawImage(originalImage,0,0,720,1080);
  const baseCanvas=document.createElement("canvas");baseCanvas.width=360;baseCanvas.height=540;
- const baseCtx=baseCanvas.getContext("2d",{willReadFrequently:true});baseCtx.drawImage(originalImage,0,0,360,540);
+ const baseCtx=baseCanvas.getContext("2d",{willReadFrequently:true});baseCtx.drawImage(baseFull,0,0,360,540);
  const sampleCanvas=document.createElement("canvas");sampleCanvas.width=360;sampleCanvas.height=540;
  const sampleCtx=sampleCanvas.getContext("2d",{willReadFrequently:true});sampleCtx.drawImage(encodedCanvas,0,0,360,540);
  const recovered=extractPayload(sampleCtx.getImageData(0,0,360,540),baseCtx.getImageData(0,0,360,540));
