@@ -19,6 +19,8 @@
 <label for="phone">電話番号</label>
 <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="電話番号を入力">
 <button id="makeButton" type="button">カードをめくる</button>
+<button id="modeButton" type="button">方式を切替：現在は従来方式</button>
+<p id="modeHelp" class="note" style="text-align:center">従来方式。赤色ドット実験を使う場合は、作成側・読み取り側の両方で方式を切り替えてください。</p>
 <p id="actionStatus" role="status" aria-live="polite" style="text-align:center;min-height:1.6em;color:#e8d39f;font-size:13px"></p>
 <div id="cardResult" class="hidden">
 <p style="text-align:center">完成した秘密コードです。</p>
@@ -39,6 +41,8 @@
 </main>
 <script>
 let secretBlob=null;
+let encodingMode="classic";
+function toggleEncodingMode(){encodingMode=encodingMode==="classic"?"red":"classic";const red=encodingMode==="red";document.getElementById("modeButton").textContent="方式を切替：現在は"+(red?"赤色ドット実験":"従来方式");document.getElementById("modeHelp").textContent=red?"赤色ドット実験：数字のみ10〜18桁。作成側と読み取り側の両方でこの方式を選択してください。":"従来方式。赤色ドット実験を使う場合は、作成側・読み取り側の両方で方式を切り替えてください。";}
 const enc=new TextEncoder(),dec=new TextDecoder();
 const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080" viewBox="0 0 720 1080">
 <defs>
@@ -122,6 +126,12 @@ function writePayload(imageData,payload){
   for(let bit=0;bit<bits.length;bit++)alterCell(d,w,h,dataCell(bit,repeat),bits[bit]?MARK_STRENGTH:-MARK_STRENGTH);
  }
 }
+function redDotChecksum(s){let n=0;for(const ch of s)n=(n*10+Number(ch))%97;return n;}
+function redDotPoint(index,digit,w,h){return {x:w*(.12+.76*index/21),y:h*(.29+.26*digit/9)};}
+function writeRedDotPayload(imageData,phone){if(!/^\d{10,18}$/.test(phone))throw Error("赤色ドット実験は数字のみ10〜18桁です。");const {data,width:w,height:h}=imageData,check=String(redDotChecksum(phone)).padStart(2,"0"),values=[Math.floor(phone.length/10),phone.length%10,...phone.padEnd(18,"0").split("").map(Number),Number(check[0]),Number(check[1])];const layer=document.createElement("canvas");layer.width=w;layer.height=h;const ctx=layer.getContext("2d");for(let i=0;i<22;i++){const p=redDotPoint(i,values[i],w,h),radius=w*.0095;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fillStyle="#f01838";ctx.fill();ctx.beginPath();ctx.arc(p.x-radius*.28,p.y-radius*.28,radius*.22,0,Math.PI*2);ctx.fillStyle="#ffd4cb";ctx.fill();}const overlay=ctx.getImageData(0,0,w,h);for(let i=0;i<data.length;i+=4)if(overlay.data[i+3]){data[i]=overlay.data[i];data[i+1]=overlay.data[i+1];data[i+2]=overlay.data[i+2];data[i+3]=255;}}
+function sampleRedDelta(imageData,baseline,x,y){const {data:d,width:w,height:h}=imageData,b=baseline.data;let total=0,count=0;for(let yy=Math.max(0,Math.round(y)-1);yy<=Math.min(h-1,Math.round(y)+1);yy++)for(let xx=Math.max(0,Math.round(x)-1);xx<=Math.min(w-1,Math.round(x)+1);xx++){const i=(yy*w+xx)*4;total+=(d[i]-(d[i+1]+d[i+2])/2)-(b[i]-(b[i+1]+b[i+2])/2);count++;}return total/count;}
+function extractRedDotPayload(imageData,baseline,diagnostic){const {width:w,height:h}=imageData,values=[],strengths=[];for(let col=0;col<22;col++){const scores=[];for(let digit=0;digit<10;digit++){const p=redDotPoint(col,digit,w,h);scores.push(sampleRedDelta(imageData,baseline,p.x,p.y));}const ranked=scores.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);values.push(ranked[0].i);strengths.push(ranked[0].v);if(ranked[0].v<18||ranked[0].v-ranked[1].v<3){if(diagnostic){diagnostic.headerMatches=0;diagnostic.signal=Math.max(0,...strengths);diagnostic.length=0;diagnostic.crc="未確認";}return null;}}const length=values[0]*10+values[1];if(length<10||length>18){if(diagnostic){diagnostic.headerMatches=0;diagnostic.signal=Math.min(...strengths);diagnostic.length=length;diagnostic.crc="長さ異常";}return null;}const phone=values.slice(2,2+length).join(""),got=values[20]*10+values[21],ok=redDotChecksum(phone)===got;if(diagnostic){diagnostic.headerMatches=24;diagnostic.signal=strengths.reduce((a,b)=>a+b,0)/strengths.length;diagnostic.length=length;diagnostic.crc=ok?"一致":"不一致";}return ok?enc.encode(phone):null;}
+async function verifyRedDotPayload(encodedCanvas,expectedPhone){const art=await createCodeBaseCanvas(720,1080),base=document.createElement("canvas");base.width=360;base.height=540;const bc=base.getContext("2d",{willReadFrequently:true});bc.drawImage(art,0,0,360,540);const sample=document.createElement("canvas");sample.width=360;sample.height=540;const sc=sample.getContext("2d",{willReadFrequently:true});sc.drawImage(encodedCanvas,0,0,360,540);const got=extractRedDotPayload(sc.getImageData(0,0,360,540),bc.getImageData(0,0,360,540));return !!got&&dec.decode(got)===expectedPhone;}
 function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,angle=0,out){
  if(!out){out=document.createElement("canvas");out.width=360;out.height=540}
  const stage=document.querySelector(".camera-stage"),guide=document.querySelector(".scan-guide");
@@ -209,7 +219,7 @@ async function verifyEmbeddedPayload(encodedCanvas,expectedBytes){
  if(!recovered||recovered.length!==expectedBytes.length)return false;
  return recovered.every((value,index)=>value===expectedBytes[index]);
 }
-async function makeSecretCard(){const status=document.getElementById("actionStatus"),btn=document.getElementById("makeButton"),phoneInput=document.getElementById("phone");if(btn.disabled)return;const phone=phoneInput.value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){status.textContent="電話番号を正しく入力してください（数字・+・ハイフン、10〜20文字）。";phoneInput.focus();return}btn.disabled=true;status.textContent="カードを作成しています…";try{const canvas=await createCodeBaseCanvas(720,1080);const ctx=canvas.getContext("2d",{willReadFrequently:true});const payloadBytes=enc.encode(phone),data=ctx.getImageData(0,0,720,1080);writePayload(data,payloadBytes);ctx.putImageData(data,0,0);const verified=await verifyEmbeddedPayload(canvas,payloadBytes);if(!verified)throw Error("入力番号とカード内部の復元番号が一致しません。カードは表示しません。入力番号を残したので、そのまま再試行できます。");secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("embedStatus").textContent="入力番号とカード内部の復元番号が完全一致しました。カメラでの読み取りは実機確認が必要です。";document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");phoneInput.value="";phoneInput.disabled=true;btn.classList.add("hidden");status.textContent="カードが完成しました。下に表示されています。"}catch(e){status.textContent="カードを作成できませんでした："+(e.message||e);alert(e.message||"カードを作成できませんでした。")}finally{btn.disabled=false}}
+async function makeSecretCard(){const status=document.getElementById("actionStatus"),btn=document.getElementById("makeButton"),phoneInput=document.getElementById("phone");if(btn.disabled)return;const phone=phoneInput.value.trim();if(encodingMode==="red"?!/^\d{10,18}$/.test(phone):!/^[0-9+()\- ]{10,20}$/.test(phone)){status.textContent=encodingMode==="red"?"赤色ドット実験は数字のみ10〜18桁です。":"電話番号を正しく入力してください（数字・+・ハイフン、10〜20文字）。";phoneInput.focus();return}btn.disabled=true;status.textContent="カードを作成しています…";try{const canvas=await createCodeBaseCanvas(720,1080);const ctx=canvas.getContext("2d",{willReadFrequently:true});const payloadBytes=enc.encode(phone),data=ctx.getImageData(0,0,720,1080);if(encodingMode==="red")writeRedDotPayload(data,phone);else writePayload(data,payloadBytes);ctx.putImageData(data,0,0);const verified=encodingMode==="red"?await verifyRedDotPayload(canvas,phone):await verifyEmbeddedPayload(canvas,payloadBytes);if(!verified)throw Error("入力番号とカード内部の復元番号が一致しません。カードは表示しません。入力番号を残したので、そのまま再試行できます。");secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("embedStatus").textContent=(encodingMode==="red"?"赤色ドット方式：":"従来方式：")+"入力番号とカード内部の復元番号が完全一致しました。カメラでの読み取りは実機確認が必要です。";document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");phoneInput.value="";phoneInput.disabled=true;btn.classList.add("hidden");status.textContent="カードが完成しました。下に表示されています。"}catch(e){status.textContent="カードを作成できませんでした："+(e.message||e);alert(e.message||"カードを作成できませんでした。")}finally{btn.disabled=false}}
 let magicStream=null;
 async function startMagicCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error("このブラウザではカメラを利用できません。");magicStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});const video=document.getElementById("camera");video.srcObject=magicStream;await video.play();const track=magicStream.getVideoTracks()[0];try{await track.applyConstraints({advanced:[{focusMode:"continuous"},{exposureMode:"continuous"},{whiteBalanceMode:"continuous"}]})}catch(_){}document.getElementById("captureButton").disabled=false;document.getElementById("startCamera").textContent="カメラ起動中"}catch(e){alert(e.message||"カメラを起動できません。ブラウザのカメラ許可とHTTPS接続を確認してください。")}}
 async function captureMagicCard(){
@@ -243,7 +253,7 @@ async function captureMagicCard(){
        tried++;
        const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,angle,workCanvas);
        const diagnostic={};
-       const found=extractPayload(candidate,baseline,diagnostic);
+       const found=encodingMode==="red"?extractRedDotPayload(candidate,baseline,diagnostic):extractPayload(candidate,baseline,diagnostic);
        if(diagnostic.headerMatches>bestDiagnostic.headerMatches||
          (diagnostic.headerMatches===bestDiagnostic.headerMatches&&diagnostic.signal>bestDiagnostic.signal))bestDiagnostic=diagnostic;
        if(found){payload=found;break searchCandidates;}
@@ -252,7 +262,7 @@ async function captureMagicCard(){
     }
    }
   }
-  if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/24 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字、CRC "+(bestDiagnostic.crc||"未判定")+"。\\nヘッダーが合っていてCRC不一致ならデータ部分の誤り、ヘッダーも低ければ撮影位置・明るさの補正が必要です。");
+  if(!payload)throw Error(encodingMode==="red"?"赤色ドットを復元できませんでした（"+tried+"候補）。\\n診断：ドット検出 "+Math.max(0,bestDiagnostic.headerMatches)+"/24、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"桁、チェック値 "+(bestDiagnostic.crc||"未判定")+"。\\n作成側・読み取り側の方式、カード全体の位置、画面の明るさを確認してください。":"秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/24 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字、CRC "+(bestDiagnostic.crc||"未判定")+"。\\nヘッダーが合っていてCRC不一致ならデータ部分の誤り、ヘッダーも低ければ撮影位置・明るさの補正が必要です。");
   document.getElementById("result").textContent=dec.decode(payload);
   document.getElementById("answer").classList.remove("hidden");
  }catch(e){
@@ -264,6 +274,7 @@ async function captureMagicCard(){
 async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
 
 /* One handler per button prevents duplicate execution on mobile browsers. */
+document.getElementById("modeButton").addEventListener("click",toggleEncodingMode);
 document.getElementById("makeButton").addEventListener("click",()=>{makeSecretCard().catch(e=>{const status=document.getElementById("actionStatus");status.textContent="エラー："+(e.message||e);document.getElementById("makeButton").disabled=false})});
 document.getElementById("startCamera").addEventListener("click",()=>{startMagicCamera()});
 document.getElementById("captureButton").addEventListener("click",()=>{captureMagicCard()});
