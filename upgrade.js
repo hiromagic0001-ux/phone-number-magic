@@ -72,7 +72,7 @@ function warp(src, corners, ix = 6, iy = 6, dx = 0, dy = 0) {
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版7）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版8）";
 /* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
