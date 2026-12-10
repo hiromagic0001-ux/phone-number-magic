@@ -180,7 +180,8 @@ function extractPayload(imageData,baseline,diagnostic){
   let matches=0;for(let bit=0;bit<8;bit++)if(((original[index]>>(7-bit))&1)===((value>>(7-bit))&1))matches++;
   return sum+matches;
  },0);
- const signal=scores.slice(0,24).reduce((sum,value)=>sum+Math.abs(value),0)/24;
+ // Report the measured pilot contrast in luminance levels, not the normalized bit score.
+ const signal=pilotOffsets.reduce((sum,p)=>sum+Math.abs(p.amplitude),0)/REPEATS;
  const validCandidate=(bytes)=>{
   const length=bytes[3];
   if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==56||length<10||length>20)return null;
@@ -190,17 +191,33 @@ function extractPayload(imageData,baseline,diagnostic){
   return payload;
  };
  let recovered=validCandidate(original),repair="none";
- if(!recovered&&original[0]===80&&original[1]===77&&original[2]===56){
+ if(!recovered){
+  // The magic header and payload length are known protocol fields. Repair them
+  // before trying soft-decision flips in the CRC and packed phone-number bits.
   const weak=scores.map((v,i)=>({i,confidence:Math.abs(v)}))
-   .sort((a,b)=>a.confidence-b.confidence).slice(0,28).map(x=>x.i);
-  for(let a=0;a<weak.length&&!recovered;a++){
-   const trial=original.slice();trial[weak[a]>>3]^=1<<(7-(weak[a]&7));
-   recovered=validCandidate(trial);if(recovered)repair="1-bit";
-  }
-  for(let a=0;a<weak.length&&!recovered;a++)for(let b=a+1;b<weak.length&&!recovered;b++){
-   const trial=original.slice();
-   trial[weak[a]>>3]^=1<<(7-(weak[a]&7));trial[weak[b]>>3]^=1<<(7-(weak[b]&7));
-   recovered=validCandidate(trial);if(recovered)repair="2-bit";
+   .sort((a,b)=>a.confidence-b.confidence).slice(0,36).map(x=>x.i);
+  for(let length=10;length<=20&&!recovered;length++){
+   const base=original.slice();
+   base[0]=80;base[1]=77;base[2]=56;base[3]=length;
+   recovered=validCandidate(base);
+   if(recovered){repair="header/length";break;}
+   const bitLimit=(6+Math.ceil(length/2))*8;
+   const candidates=weak.filter(i=>i>=32&&i<bitLimit);
+   for(let a=0;a<candidates.length&&!recovered;a++){
+    const trial=base.slice();
+    trial[candidates[a]>>3]^=1<<(7-(candidates[a]&7));
+    recovered=validCandidate(trial);
+    if(recovered)repair="header/length+1-bit";
+   }
+   for(let a=0;a<candidates.length&&!recovered;a++){
+    for(let b=a+1;b<candidates.length&&!recovered;b++){
+     const trial=base.slice();
+     trial[candidates[a]>>3]^=1<<(7-(candidates[a]&7));
+     trial[candidates[b]>>3]^=1<<(7-(candidates[b]&7));
+     recovered=validCandidate(trial);
+     if(recovered)repair="header/length+2-bit";
+    }
+   }
   }
  }
  if(diagnostic){
