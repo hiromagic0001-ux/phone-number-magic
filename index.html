@@ -105,25 +105,33 @@ function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,out){
  return ctx.getImageData(0,0,360,540);
 }
 function extractPayload(imageData,baseline){
- const {data:d,width:w,height:h}=imageData,base=baseline.data,scores=[];
+ const {data:d,width:w,height:h}=imageData,base=baseline.data;
+ const baseMeans=[],cameraMeans=[];
+ // Compare cell averages, then remove camera exposure/contrast changes with a fitted baseline.
  for(let cell=0;cell<GRID_COLS*GRID_ROWS;cell++){
-  const q=cellRect(cell,w,h);let sum=0,count=0;
-  for(let y=q.y+1;y<q.y2-1;y++)for(let x=q.x+1;x<q.x2-1;x++){
-   const i=(y*w+x)*4;sum+=luminanceAt(d,i)-luminanceAt(base,i);count++;
+  const q=cellRect(cell,w,h);let a=0,b=0,count=0;
+  const mx=Math.max(2,Math.floor((q.x2-q.x)*.18)),my=Math.max(2,Math.floor((q.y2-q.y)*.18));
+  for(let y=q.y+my;y<q.y2-my;y++)for(let x=q.x+mx;x<q.x2-mx;x++){
+   const i=(y*w+x)*4;a+=luminanceAt(base,i);b+=luminanceAt(d,i);count++;
   }
-  scores.push(count?sum/count:0);
+  baseMeans.push(count?a/count:0);cameraMeans.push(count?b/count:0);
  }
- // Compensate for global exposure and brightness shifts.
- const sorted=[...scores].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
+ let sx=0,sy=0,sxx=0,sxy=0,n=baseMeans.length;
+ for(let i=0;i<n;i++){const x=baseMeans[i],y=cameraMeans[i];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
+ const denom=n*sxx-sx*sx;
+ const gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1;
+ const bias=(sy-gain*sx)/n;
+ const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
+ const sorted=[...residuals].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
  const bits=[];
  for(let bit=0;bit<224;bit++){
-  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=scores[bit*REPEATS+repeat]-offset;
+  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[bit*REPEATS+repeat]-offset;
   bits.push(score>0?1:0);
  }
- const bytes=bitsToBytes(bits),n=(bytes[4]<<8)|bytes[5];
- if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==53||!n||n>20)return null;
- const payload=bytes.slice(8,8+n),got=(bytes[6]<<8)|bytes[7];
- if(payload.length!==n||crc16(payload)!==got)return null;
+ const bytes=bitsToBytes(bits),nBytes=(bytes[4]<<8)|bytes[5];
+ if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==53||!nBytes||nBytes>20)return null;
+ const payload=bytes.slice(8,8+nBytes),got=(bytes[6]<<8)|bytes[7];
+ if(payload.length!==nBytes||crc16(payload)!==got)return null;
  return payload;
 }
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
@@ -143,7 +151,7 @@ function downloadCard(){if(!secretBlob)return;const a=document.createElement("a"
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
 let magicStream=null;
 async function startMagicCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error("このブラウザではカメラを利用できません。");magicStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});const video=document.getElementById("camera");video.srcObject=magicStream;await video.play();const track=magicStream.getVideoTracks()[0];try{await track.applyConstraints({advanced:[{focusMode:"continuous"},{exposureMode:"continuous"},{whiteBalanceMode:"continuous"}]})}catch(_){}document.getElementById("captureButton").disabled=false;document.getElementById("startCamera").textContent="カメラ起動中"}catch(e){alert(e.message||"カメラを起動できません。ブラウザのカメラ許可とHTTPS接続を確認してください。")}}
-async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.04,-0.02,0,0.02,0.04],zooms=[0.90,0.95,1,1.05,1.10],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
+async function captureMagicCard(){const video=document.getElementById("camera");if(!video.videoWidth){alert("先にカメラを起動してください。");return}try{const canvas=document.getElementById("captureCanvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);const baseline=refCtx.getImageData(0,0,360,540);let payload=null;const shifts=[-0.06,-0.04,-0.02,0,0.02,0.04,0.06],zooms=[0.85,0.925,1,1.075,1.15],workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;document.getElementById("answer").classList.add("hidden");for(const zoom of zooms){for(const shiftY of shifts){for(const shiftX of shifts){const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,workCanvas);payload=extractPayload(candidate,baseline);if(payload)break}if(payload)break}if(payload)break}if(!payload)throw Error("枠に合わせたカードを読み取れませんでした。カードの四隅を枠の四隅に合わせ、画面の明るさを上げて、手ぶれを止めてからもう一度お試しください。");document.getElementById("result").textContent=dec.decode(payload);document.getElementById("answer").classList.remove("hidden")}catch(e){alert("カメラ画像から秘密を読み取れませんでした。画面の反射やカメラ処理で情報が失われた可能性があります。"+e.message)}}
 async function copyNumber(){try{await navigator.clipboard.writeText(document.getElementById("result").textContent);alert("番号をコピーしました。")}catch(e){alert("番号を長押ししてコピーしてください。")}}
 
 /* One handler per button prevents duplicate execution on mobile browsers. */
