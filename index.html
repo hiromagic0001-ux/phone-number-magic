@@ -71,17 +71,38 @@ const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080
 const tarotUrl="./assets/the-moon-tarot.jpg?v=7";
 function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
 function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
-const GRID_COLS=24,GRID_ROWS=28,REPEATS=3,MARK_STRENGTH=12;
+const GRID_COLS=24,GRID_ROWS=28,REPEATS=4,MARK_STRENGTH=12;
 function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COLS);return {x:Math.floor(x*w/GRID_COLS),y:Math.floor(y*h/GRID_ROWS),x2:Math.floor((x+1)*w/GRID_COLS),y2:Math.floor((y+1)*h/GRID_ROWS)}}
 function luminanceAt(d,i){return .299*d[i]+.587*d[i+1]+.114*d[i+2]}
 function maskSign(x,y){const gx=Math.floor(x/12),gy=Math.floor(y/15);let v=(Math.imul(gx+1,0x9e3779b1)^Math.imul(gy+1,0x85ebca6b)^0x4d414749)|0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);v^=v>>>16;return (v&1)?1:-1}
 function crc16(bytes){let crc=0xffff;for(const b of bytes){crc^=b<<8;for(let i=0;i<8;i++)crc=(crc&0x8000)?((crc<<1)^0x1021):(crc<<1);crc&=0xffff}return crc}
+function packPhone(phoneBytes){
+ const codes=[];
+ for(const byte of phoneBytes){
+  const ch=String.fromCharCode(byte);
+  const code=ch>="0"&&ch<="9"?byte-48:({"+":10,"-":11," ":12,"(":13,")":14})[ch];
+  if(code===undefined)throw Error("電話番号に使用できない文字があります。");
+  codes.push(code);
+ }
+ const packed=new Uint8Array(Math.ceil(codes.length/2));
+ for(let i=0;i<codes.length;i++)packed[Math.floor(i/2)]|=codes[i]<<((i%2===0)?4:0);
+ return packed;
+}
+function unpackPhone(packed,length){
+ const chars=[];
+ for(let i=0;i<length;i++){
+  const byte=packed[Math.floor(i/2)],code=(i%2===0)?(byte>>4):(byte&15);
+  chars.push(code<10?String(code):({10:"+",11:"-",12:" ",13:"(",14:")"})[code]||"");
+ }
+ return enc.encode(chars.join(""));
+}
 function writePayload(imageData,payload){
- const crc=crc16(payload),header=new Uint8Array([80,77,71,53,(payload.length>>8)&255,payload.length&255,(crc>>8)&255,crc&255]);
- const bits=bytesToBits(new Uint8Array([...header,...payload]));
+ const packed=packPhone(payload),crc=crc16(payload);
+ const header=new Uint8Array([80,77,71,54,payload.length,(crc>>8)&255,crc&255,0]);
+ const bits=bytesToBits(new Uint8Array([...header,...packed]));
  if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
  const {data:d,width:w,height:h}=imageData;
- // Low-frequency cell modulation is more resistant to screen scaling and camera blur.
+ // Four-way interleaved repetition gives the camera decoder error tolerance.
  for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
   const q=cellRect(bit*REPEATS+repeat,w,h),delta=bits[bit]?13:-13;
   for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
@@ -107,7 +128,6 @@ function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,out){
 function extractPayload(imageData,baseline){
  const {data:d,width:w,height:h}=imageData,base=baseline.data;
  const baseMeans=[],cameraMeans=[];
- // Compare cell averages, then remove camera exposure/contrast changes with a fitted baseline.
  for(let cell=0;cell<GRID_COLS*GRID_ROWS;cell++){
   const q=cellRect(cell,w,h);let a=0,b=0,count=0;
   const mx=Math.max(2,Math.floor((q.x2-q.x)*.18)),my=Math.max(2,Math.floor((q.y2-q.y)*.18));
@@ -118,20 +138,18 @@ function extractPayload(imageData,baseline){
  }
  let sx=0,sy=0,sxx=0,sxy=0,n=baseMeans.length;
  for(let i=0;i<n;i++){const x=baseMeans[i],y=cameraMeans[i];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
- const denom=n*sxx-sx*sx;
- const gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1;
- const bias=(sy-gain*sx)/n;
+ const denom=n*sxx-sx*sx,gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1,bias=(sy-gain*sx)/n;
  const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
  const sorted=[...residuals].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
  const bits=[];
- for(let bit=0;bit<224;bit++){
+ for(let bit=0;bit<144;bit++){
   let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[bit*REPEATS+repeat]-offset;
   bits.push(score>0?1:0);
  }
- const bytes=bitsToBytes(bits),nBytes=(bytes[4]<<8)|bytes[5];
- if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==53||!nBytes||nBytes>20)return null;
- const payload=bytes.slice(8,8+nBytes),got=(bytes[6]<<8)|bytes[7];
- if(payload.length!==nBytes||crc16(payload)!==got)return null;
+ const bytes=bitsToBytes(bits),length=bytes[4],packedLength=Math.ceil(length/2);
+ if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==54||length<10||length>20)return null;
+ const packed=bytes.slice(8,8+packedLength),payload=unpackPhone(packed,length),got=(bytes[5]<<8)|bytes[6];
+ if(payload.length!==length||crc16(payload)!==got)return null;
  return payload;
 }
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
