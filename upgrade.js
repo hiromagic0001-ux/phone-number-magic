@@ -26,7 +26,7 @@ const draw = () => {
   const c = view.getContext("2d");
   c.drawImage(still, 0, 0);
   c.fillStyle = "#0f8";
-  for (const [x, y] of points) { c.beginPath(); c.arc(x, y, view.width / 150, 0, 7); c.fill(); }
+  for (const [x, y] of points) { c.beginPath(); c.arc(x, y, view.width / 70, 0, 7); c.fill(); }
 };
 captureMagicCard = async () => {
   const video = $("#camera");
@@ -38,7 +38,7 @@ captureMagicCard = async () => {
   points = []; draw();
   view.style.display = "block";
   $("#answer").classList.add("hidden");
-  guide.textContent = "金色の枠の「左上」の角をタップ（撮り直しはボタン）";
+  guide.textContent = "金色の枠の4つの角をタップ（順番は自由）";
   view.scrollIntoView({ block: "nearest" });
 };
 function solve(from, to) {
@@ -72,7 +72,7 @@ function warp(src, corners) {
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版5）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版6）";
 /* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
@@ -127,9 +127,15 @@ makeSecretCard = async () => {
   $("#makeButton").classList.add("hidden");
   status.textContent = "月が現れました。";
 };
+function order(list) {
+  const p = [...list].sort((a, b) => a[1] - b[1]);
+  const top = p.slice(0, 2).sort((a, b) => a[0] - b[0]);
+  const bottom = p.slice(2).sort((a, b) => b[0] - a[0]);
+  return [...top, ...bottom];
+}
 async function decode() {
   const src = still.getContext("2d").getImageData(0, 0, still.width, still.height);
-  const fixed = warp(src, points);
+  const fixed = warp(src, order(points));
   const found = readStars(fixed);
   debug.width = 360; debug.height = 540;
   debug.getContext("2d").putImageData(fixed, 0, 0);
@@ -149,7 +155,7 @@ view.addEventListener("click", e => {
   const r = view.getBoundingClientRect();
   points.push([(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]);
   draw();
-  if (points.length < 4) guide.textContent = "次は「" + names[points.length] + "」の角をタップ";
+  if (points.length < 4) guide.textContent = "あと" + (4 - points.length) + "か所";
   else decode().catch(err => { guide.textContent = "エラー：" + err.message; });
 });
 
