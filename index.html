@@ -118,8 +118,8 @@ function writePayload(imageData,payload){
  const {data:d,width:w,height:h}=imageData;
  // Each band has six known calibration marks plus 128 data cells.
  for(let repeat=0;repeat<REPEATS;repeat++){
-  for(let p=0;p<PILOT_CELLS.length;p++)alterCell(d,w,h,repeat*134+PILOT_CELLS[p],p<3?13:-13);
-  for(let bit=0;bit<bits.length;bit++)alterCell(d,w,h,dataCell(bit,repeat),bits[bit]?13:-13);
+  for(let p=0;p<PILOT_CELLS.length;p++)alterCell(d,w,h,repeat*134+PILOT_CELLS[p],p<3?MARK_STRENGTH:-MARK_STRENGTH);
+  for(let bit=0;bit<bits.length;bit++)alterCell(d,w,h,dataCell(bit,repeat),bits[bit]?MARK_STRENGTH:-MARK_STRENGTH);
  }
 }
 function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,angle=0,out){
