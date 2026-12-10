@@ -28,19 +28,7 @@ const draw = () => {
   c.fillStyle = "#0f8";
   for (const [x, y] of points) { c.beginPath(); c.arc(x, y, view.width / 70, 0, 7); c.fill(); }
 };
-captureMagicCard = async () => {
-  const video = $("#camera");
-  if (!video.videoWidth) { alert("先にカメラを起動してください。"); return; }
-  still = document.createElement("canvas");
-  still.width = view.width = video.videoWidth;
-  still.height = view.height = video.videoHeight;
-  still.getContext("2d").drawImage(video, 0, 0);
-  points = []; draw();
-  view.style.display = "block";
-  $("#answer").classList.add("hidden");
-  guide.textContent = "カードのいちばん外側の4つの角をタップ（順番は自由）";
-  view.scrollIntoView({ block: "nearest" });
-};
+
 captureMagicCard = async () => {
   const video = $("#camera");
   if (!video.videoWidth) { alert("先にカメラを起動してください。"); return; }
@@ -88,7 +76,7 @@ tarotArtPromise = new Promise((resolve, reject) => {
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版13）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版14）";
 /* 星の方式：夜空の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 300 + row * 28];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
@@ -120,8 +108,8 @@ function readStars(img) {
 }
 makeSecretCard = async () => {
   const input = $("#phone"), status = $("#actionStatus");
-  const phone = input.value.normalize("NFKC").replace(/[^0-9+]/g, "").replace(/^\\+810?/, "0");
-  if (!/^0\\d{9,10}$/.test(phone)) { status.textContent = `0から始まる10〜11桁の電話番号を入力してください。（受け取った内容：「${input.value}」→ ${phone.length}桁）`; return; }
+  const phone = input.value.normalize("NFKC").replace(/[^0-9+]/g, "").replace(/^[+]810?/, "0");
+  if (!/^0[0-9]{9,10}$/.test(phone)) { status.textContent = `0から始まる10〜11桁の電話番号を入力してください。（受け取った内容：「${input.value}」→ ${phone.length}桁）`; return; }
   const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d");
   const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   for (let n = 0; n < 110; n++) dot(55 + Math.random() * 610, 150 + Math.random() * 410, .8 + Math.random() * 1.4, "rgba(220,230,255,.35)");
@@ -204,7 +192,7 @@ $("#participant p").textContent = "番号を思い浮かべながら入力し、
 $("#cardResult p").textContent = "あなたのカードは「月」です。";
 $("#embedStatus").classList.add("hidden");
 $("#photoPreview").alt = "月のタロットカード";
-$("main > p.note").textContent = "入力した番号はサーバーへ送信されません。（版13）";
+$("main > p.note").textContent = "入力した番号はサーバーへ送信されません。（版14）";
 const style = document.createElement("style");
 style.textContent = `
 #photoPreview{animation:flip 1.1s cubic-bezier(.2,.7,.2,1) both}
