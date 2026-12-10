@@ -66,7 +66,7 @@ const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080
 <g fill="#e1bd63"><path d="M78 910q-25-35 0-45 25 10 0 45m0 0q-20 20-38 5 7-22 38-5m0 0q28-17 39 5-18 17-39-5"/><path d="M642 910q-25-35 0-45 25 10 0 45m0 0q-20 20-38 5 7-22 38-5m0 0q28-17 39 5-18 17-39-5"/></g>
 <path d="M54 965H666" stroke="#d1ae6b" stroke-width="3"/><text x="360" y="1015" text-anchor="middle" fill="#f4dda5" font-family="Georgia,serif" font-size="58" letter-spacing="7">THE MOON</text><text x="360" y="1038" text-anchor="middle" fill="#c9ad78" font-family="Georgia,serif" font-size="12" letter-spacing="4">THE SECRET IS WITHIN</text>
 </svg>`;
-const tarotUrl="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(tarotSvg);
+const tarotUrl="./assets/the-moon-tarot.jpg?v=2";
 function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
 function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
 const GRID_COLS=24,GRID_ROWS=28,REPEATS=3,MARK_STRENGTH=4;
