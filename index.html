@@ -12,7 +12,7 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:cover;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・読み取り診断</p><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・5重誤り訂正</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
 <p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
@@ -71,7 +71,7 @@ const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080
 const tarotUrl="./assets/the-moon-tarot.jpg?v=7";
 function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
 function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
-const GRID_COLS=24,GRID_ROWS=28,REPEATS=4,MARK_STRENGTH=12;
+const GRID_COLS=24,GRID_ROWS=28,REPEATS=5,MARK_STRENGTH=12;
 function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COLS);return {x:Math.floor(x*w/GRID_COLS),y:Math.floor(y*h/GRID_ROWS),x2:Math.floor((x+1)*w/GRID_COLS),y2:Math.floor((y+1)*h/GRID_ROWS)}}
 function luminanceAt(d,i){return .299*d[i]+.587*d[i+1]+.114*d[i+2]}
 function maskSign(x,y){const gx=Math.floor(x/12),gy=Math.floor(y/15);let v=(Math.imul(gx+1,0x9e3779b1)^Math.imul(gy+1,0x85ebca6b)^0x4d414749)|0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);v^=v>>>16;return (v&1)?1:-1}
@@ -98,14 +98,13 @@ function unpackPhone(packed,length){
 }
 function writePayload(imageData,payload){
  const packed=packPhone(payload),crc=crc16(payload);
- const header=new Uint8Array([80,77,71,55,payload.length,(crc>>8)&255,crc&255,0]);
+ const header=new Uint8Array([80,77,56,payload.length,(crc>>8)&255,crc&255]);
  const bits=bytesToBits(new Uint8Array([...header,...packed]));
  if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
  const {data:d,width:w,height:h}=imageData;
- // Place four copies in separate card bands with a permutation inside each band.
- // This prevents all copies from sharing the same narrow vertical strip.
+ // Five independent copies, each spread through a separate band of the card.
  for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
-  const cell=repeat*168+((bit*5+repeat*29)%168);
+  const cell=repeat*134+((bit*5+repeat*29)%134);
   const q=cellRect(cell,w,h),delta=bits[bit]?13:-13;
   for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
    const i=(y*w+x)*4;
@@ -148,40 +147,30 @@ function extractPayload(imageData,baseline,diagnostic){
  for(let i=0;i<n;i++){const x=baseMeans[i],y=cameraMeans[i];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
  const denom=n*sxx-sx*sx,gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1,bias=(sy-gain*sx)/n;
  const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
- // Remove slowly varying lighting/exposure changes locally, not with one global offset.
- const centered=new Array(residuals.length);
- for(let cell=0;cell<residuals.length;cell++){
-  const cx=cell%GRID_COLS,cy=Math.floor(cell/GRID_COLS),near=[];
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-   if(dx===0&&dy===0)continue;
-   const x=cx+dx,y=cy+dy;
-   if(x>=0&&x<GRID_COLS&&y>=0&&y<GRID_ROWS)near.push(residuals[y*GRID_COLS+x]);
-  }
-  near.sort((a,b)=>a-b);
-  centered[cell]=residuals[cell]-(near[Math.floor(near.length/2)]||0);
- }
+ // Estimate exposure offset independently for each band, then use a 3-of-5 vote.
  const bits=[],scores=[];
- for(let bit=0;bit<144;bit++){
+ for(let bit=0;bit<128;bit++){
   const copies=[];
   for(let repeat=0;repeat<REPEATS;repeat++){
-   const cell=repeat*168+((bit*5+repeat*29)%168);
-   copies.push(centered[cell]);
+   const bandStart=repeat*134,cell=bandStart+((bit*5+repeat*29)%134);
+   const band=residuals.slice(bandStart,bandStart+134).slice().sort((a,b)=>a-b);
+   const bandOffset=(band[66]+band[67])/2;
+   copies.push(residuals[cell]-bandOffset);
   }
   copies.sort((a,b)=>a-b);
-  const score=(copies[1]+copies[2])/2;
+  const score=copies[2];
   scores.push(score);
   bits.push(score>0?1:0);
  }
- const bytes=bitsToBytes(bits),length=bytes[4],packedLength=Math.ceil(length/2);
- const magic=[80,77,71,55],headerMatches=magic.reduce((sum,value,index)=>{
-  let matches=0;for(let b=0;b<8;b++)if(((bytes[index]>>(7-b))&1)===((value>>(7-b))&1))matches++;
+ const bytes=bitsToBytes(bits),length=bytes[3],packedLength=Math.ceil(length/2);
+ const magic=[80,77,56],headerMatches=magic.reduce((sum,value,index)=>{
+  let matches=0;for(let bit=0;bit<8;bit++)if(((bytes[index]>>(7-bit))&1)===((value>>(7-bit))&1))matches++;
   return sum+matches;
  },0);
- const signal=scores.slice(0,32).reduce((sum,value)=>sum+Math.abs(value),0)/32;
+ const signal=scores.slice(0,24).reduce((sum,value)=>sum+Math.abs(value),0)/24;
  if(diagnostic){diagnostic.headerMatches=headerMatches;diagnostic.signal=signal;diagnostic.length=length;diagnostic.gain=gain;}
- if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==55||length<10||length>20)return null;
- const packed=bytes.slice(8,8+packedLength),payload=unpackPhone(packed,length),got=(bytes[5]<<8)|bytes[6];
- if(payload.length!==length||crc16(payload)!==got)return null;
+ if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==56||length<10||length>20)return null;
+ const packed=bytes.slice(6,6+packedLength),payload=unpackPhone(packed,length),got=(bytes[4]<<8)|bytes[5]; if(payload.length!==length||crc16(payload)!==got)return null;
  return payload;
 }
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
@@ -241,7 +230,7 @@ async function captureMagicCard(){
     }
    }
   }
-  if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/32 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字。\nヘッダー一致が低い場合は画面撮影・位置合わせ、32に近いのに失敗する場合は埋め込み信号または復号処理が疑われます。");
+  if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/24 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字。\nヘッダー一致が低い場合は画面撮影・位置合わせ、32に近いのに失敗する場合は埋め込み信号または復号処理が疑われます。");
   document.getElementById("result").textContent=dec.decode(payload);
   document.getElementById("answer").classList.remove("hidden");
  }catch(e){
