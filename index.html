@@ -204,17 +204,22 @@ async function captureMagicCard(){
    {angles:[-1,1],zooms:[0.92,1.08],shifts:[-0.06,0,0.06]}
   ];
   let tried=0;
-  for(const pass of passes){
-   for(const angle of pass.angles)for(const zoom of pass.zooms)for(const shiftY of pass.shifts)for(const shiftX of pass.shifts){
-    tried++;
-    const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,angle,workCanvas);
-    const diagnostic={};
-    payload=extractPayload(candidate,baseline,diagnostic);
-    if(diagnostic.headerMatches>bestDiagnostic.headerMatches||
-      (diagnostic.headerMatches===bestDiagnostic.headerMatches&&diagnostic.signal>bestDiagnostic.signal))bestDiagnostic=diagnostic;
-    if(payload)break;
+  searchCandidates: for(const pass of passes){
+   for(const angle of pass.angles){
+    for(const zoom of pass.zooms){
+     for(const shiftY of pass.shifts){
+      for(const shiftX of pass.shifts){
+       tried++;
+       const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,angle,workCanvas);
+       const diagnostic={};
+       const found=extractPayload(candidate,baseline,diagnostic);
+       if(diagnostic.headerMatches>bestDiagnostic.headerMatches||
+         (diagnostic.headerMatches===bestDiagnostic.headerMatches&&diagnostic.signal>bestDiagnostic.signal))bestDiagnostic=diagnostic;
+       if(found){payload=found;break searchCandidates;}
+      }
+     }
+    }
    }
-   if(payload)break;
   }
   if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/32 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字。\nヘッダー一致が低い場合は画面撮影・位置合わせ、32に近いのに失敗する場合は埋め込み信号または復号処理が疑われます。");
   document.getElementById("result").textContent=dec.decode(payload);
