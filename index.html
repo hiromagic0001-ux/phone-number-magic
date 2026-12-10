@@ -12,13 +12,13 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:contain;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">動作確認版 2026.12.10</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
 <p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
 <label for="phone">電話番号</label>
 <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="電話番号を入力">
-<button id="makeButton" type="button">カードをめくる</button>
+<button id="makeButton" type="button" onclick="makeSecretCard()">カードをめくる</button>
 <p id="actionStatus" role="status" aria-live="polite" style="text-align:center;min-height:1.6em;color:#e8d39f;font-size:13px"></p>
 <div id="cardResult" class="hidden">
 <p style="text-align:center">完成したタロットカードです。</p>
@@ -29,10 +29,10 @@
 <section class="panel" id="magician">
 <h2>マジシャン専用カメラ</h2><p>相手が表示しているタロットカードを、その場でカメラに映してください。画像ファイルの受け渡しは不要です。</p>
 <div class="camera-stage"><video id="camera" playsinline autoplay muted></video><div class="scan-guide" aria-hidden="true"><span>カードをこの枠に合わせる</span></div></div>
-<button id="startCamera" type="button">カメラを起動</button>
-<button id="captureButton" type="button" disabled>カードを読み取る</button>
+<button id="startCamera" type="button" onclick="startMagicCamera()">カメラを起動</button>
+<button id="captureButton" type="button" onclick="captureMagicCard()" disabled>カードを読み取る</button>
 <canvas id="captureCanvas" class="hidden"></canvas>
-<div id="answer" class="hidden"><p style="text-align:center">カードが告げる番号</p><div id="result"></div><button id="copyButton" type="button">番号をコピー</button></div>
+<div id="answer" class="hidden"><p style="text-align:center">カードが告げる番号</p><div id="result"></div><button id="copyButton" type="button" onclick="copyNumber()">番号をコピー</button></div>
 <p class="note">相手のスマホ画面を明るくし、カード全体を枠内いっぱいに合わせてください。真正面から、反射を避けてピントが合ってから読み取ります。斜め撮影や強い反射では復元できない場合があります。</p>
 </section>
 <p class="note">電話番号はサーバーへ送信されません。QRコードは表示しません。電話番号はカード全体の細かな自然な明暗変化に分散して埋め込み、QRコード状の四角い模様は作りません。読み取り時はカードの縦横比・位置・拡大率を複数段階で補正し、画素単位の模様の相関と誤読防止チェックで読み取ります。撮影条件によって失敗する場合があります。暗号化ではありません。</p>
