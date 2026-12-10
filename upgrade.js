@@ -1,8 +1,10 @@
-/* 月のタロット：星位置方式。index.html の元の <script> より後で読み込む。 */
+/* 月のタロット 改造パック。index.html の元の <script> より後で読み込む。 */
 (() => {
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
-const strength = Math.max(24, Math.min(60, Number(params.get("s")) || 60));
+
+/* 1. 絵柄になじませる：模様を薄くし、読み取りに使わない縁をぼかす（?s=24〜60 で濃さ調整） */
+const strength = Math.max(24, Math.min(60, Number(params.get("s")) || 40));
 alterCell = (d, w, h, cell, delta) => {
   const q = cellRect(cell, w, h), fx = (q.x2 - q.x) * .18, fy = (q.y2 - q.y) * .18;
   for (let y = q.y; y < q.y2; y++) for (let x = q.x; x < q.x2; x++) {
@@ -12,6 +14,8 @@ alterCell = (d, w, h, cell, delta) => {
     for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, d[i + c] + add));
   }
 };
+
+/* 2. 読み取り：写真を撮り、金色の枠の四隅をタップして傾き・ゆがみを補正 */
 const view = document.createElement("canvas"), guide = document.createElement("p");
 view.style.cssText = "width:100%;display:none;touch-action:manipulation;margin-top:12px";
 guide.style.textAlign = "center";
@@ -47,21 +51,17 @@ function solve(from, to) {
     let r = c;
     for (let k = c + 1; k < 8; k++) if (Math.abs(m[k][c]) > Math.abs(m[r][c])) r = k;
     [m[c], m[r]] = [m[r], m[c]];
-    if (!Number.isFinite(m[c][c]) || Math.abs(m[c][c]) < 1e-10) throw Error("四隅の指定が不正です。もう一度撮影してください。");
-    const pivot = m[c][c];
-    for (let n = c; n < 9; n++) m[c][n] /= pivot;
     for (let k = 0; k < 8; k++) if (k !== c) {
-      const f = m[k][c];
+      const f = m[k][c] / m[c][c];
       for (let n = c; n < 9; n++) m[k][n] -= f * m[c][n];
     }
   }
-  return m.map(row => row[8]);
+  return m.map((row, i) => row[8] / row[i]);
 }
 function warp(src, corners) {
   const h = solve([[6, 6], [354, 6], [354, 534], [6, 534]], corners), out = new ImageData(360, 540);
   for (let y = 0; y < 540; y++) for (let x = 0; x < 360; x++) {
     const d = h[6] * x + h[7] * y + 1;
-    if (!Number.isFinite(d) || Math.abs(d) < 1e-10) continue;
     const u = Math.max(0, Math.min(src.width - 1, Math.round((h[0] * x + h[1] * y + h[2]) / d)));
     const v = Math.max(0, Math.min(src.height - 1, Math.round((h[3] * x + h[4] * y + h[5]) / d)));
     const a = (y * 360 + x) * 4, b = (v * src.width + u) * 4;
@@ -69,16 +69,18 @@ function warp(src, corners) {
   }
   return out;
 }
-/* 14列の星。各列で光る高さ0〜9が数字 */
+const debug = document.createElement("canvas");
+debug.style.cssText = "width:100%;display:none";
+view.after(debug);
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版5）";
+/* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
 function readStars(img) {
   const light = (x, y) => {
     let t = 0;
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-      const xx = x + a, yy = y + b;
-      if (xx < 0 || yy < 0 || xx >= 360 || yy >= 540) continue;
-      const i = (yy * 360 + xx) * 4;
+      const i = ((y + b) * 360 + x + a) * 4;
       t += (img.data[i] + img.data[i + 1] + img.data[i + 2]) / 27;
     }
     return t;
@@ -101,52 +103,44 @@ function readStars(img) {
   return check(phone) === values.slice(12).join("") ? phone : null;
 }
 makeSecretCard = async () => {
-  const input = $("#phone"), status = $("#actionStatus"), button = $("#makeButton");
-  const phone = input.value.replace(/[-\s()]/g, "");
-  if (!/^\d{10,11}$/.test(phone)) { status.textContent = "電話番号を10〜11桁で入力してください。"; return; }
-  button.disabled = true;
-  status.textContent = "星の配置を作成しています…";
-  try {
-    const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d", {willReadFrequently:true});
-    c.fillStyle = "#08122b";
-    c.fillRect(48, 635, 624, 320);
-    const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-    for (let n = 0; n < 90; n++) dot(60 + Math.random() * 600, 645 + Math.random() * 300, 1.5, "#53668f");
-    const digits = [phone.length - 10, ...phone.padEnd(11, "0"), ...check(phone)];
-    digits.forEach((d, col) => {
-      const [x, y] = starAt(col, +d);
-      dot(x, y, 7, "#fff6d5");
-      dot(x - 1.5, y - 1.5, 2, "#ffffff");
-    });
-    const small = document.createElement("canvas");
-    small.width = 360; small.height = 540;
-    const sc = small.getContext("2d", {willReadFrequently:true});
-    sc.drawImage(canvas, 0, 0, 360, 540);
-    if (readStars(sc.getImageData(0, 0, 360, 540)) !== phone) throw Error("カード内部の番号確認に失敗しました。もう一度お試しください。");
-    $("#photoPreview").src = canvas.toDataURL("image/png");
-    $("#cardResult").classList.remove("hidden");
-    input.value = ""; input.disabled = true;
-    button.classList.add("hidden");
-    status.textContent = "月が現れました。";
-  } catch (err) {
-    status.textContent = "カードを作成できませんでした：" + (err.message || err);
-    button.disabled = false;
-  }
+  const input = $("#phone"), status = $("#actionStatus");
+  const phone = input.value.replace(/[-\\s()]/g, "");
+  if (!/^\\d{10,11}$/.test(phone)) { status.textContent = "電話番号を10〜11桁で入力してください。"; return; }
+  const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d");
+  c.fillStyle = "#08122b";
+  c.fillRect(48, 635, 624, 320);
+  const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  for (let n = 0; n < 90; n++) dot(60 + Math.random() * 600, 645 + Math.random() * 300, 1.5, "#53668f");
+  const digits = [phone.length - 10, ...phone.padEnd(11, "0"), ...check(phone)];
+  digits.forEach((d, col) => {
+    const [x, y] = starAt(col, +d);
+    dot(x, y, 7, "#fff6d5");
+  });
+  const small = document.createElement("canvas");
+  small.width = 360; small.height = 540;
+  const sc = small.getContext("2d");
+  sc.drawImage(canvas, 0, 0, 360, 540);
+  if (readStars(sc.getImageData(0, 0, 360, 540)) !== phone) { status.textContent = "カードを作れませんでした。もう一度お試しください。"; return; }
+  $("#photoPreview").src = canvas.toDataURL();
+  $("#cardResult").classList.remove("hidden");
+  input.value = ""; input.disabled = true;
+  $("#makeButton").classList.add("hidden");
+  status.textContent = "月が現れました。";
 };
 async function decode() {
-  guide.textContent = "星の位置を解析中…";
-  await new Promise(resolve => setTimeout(resolve, 30));
-  try {
-    if (points.length !== 4) throw Error("四隅を左上から順に指定してください。");
-    const src = still.getContext("2d").getImageData(0, 0, still.width, still.height);
-    const found = readStars(warp(src, points));
-    if (!found) throw Error("星の位置を判別できませんでした。画面を明るくし、反射を避けて再撮影してください。");
+  const src = still.getContext("2d").getImageData(0, 0, still.width, still.height);
+  const fixed = warp(src, points);
+  const found = readStars(fixed);
+  debug.width = 360; debug.height = 540;
+  debug.getContext("2d").putImageData(fixed, 0, 0);
+  debug.style.display = found ? "none" : "block";
+  if (found) {
     $("#result").textContent = found;
     $("#answer").classList.remove("hidden");
     guide.textContent = "読み取れました。";
     view.style.display = "none";
-  } catch (err) {
-    guide.textContent = err.message || "読み取れませんでした。";
+  } else {
+    guide.textContent = "読み取れませんでした。ボタンで撮り直してください。";
     points = [];
   }
 }
@@ -156,8 +150,10 @@ view.addEventListener("click", e => {
   points.push([(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]);
   draw();
   if (points.length < 4) guide.textContent = "次は「" + names[points.length] + "」の角をタップ";
-  else decode();
+  else decode().catch(err => { guide.textContent = "エラー：" + err.message; });
 });
+
+/* 3. 画面の分離：?view=magician でマジシャン用 */
 if (params.get("view") === "magician") {
   $("#participant").classList.add("hidden");
   $("#magician h2").after($("#modeButton"), $("#modeHelp"));
@@ -165,6 +161,8 @@ if (params.get("view") === "magician") {
   for (const s of ["#magician", "#modeButton", "#modeHelp"]) $(s).classList.add("hidden");
 }
 for (const q of ["#modeButton", "#modeHelp"]) $(q).classList.add("hidden");
+
+/* 4. 演出：種明かしになる文言を消し、カードをめくる動きを追加 */
 $("h1").nextElementSibling.classList.add("hidden");
 $("#participant p").textContent = "番号を思い浮かべながら入力し、カードをめくってください。";
 $("#cardResult p").textContent = "あなたのカードは「月」です。";
@@ -172,6 +170,9 @@ $("#embedStatus").classList.add("hidden");
 $("#photoPreview").alt = "月のタロットカード";
 $("main > p.note").textContent = "入力した番号はサーバーへ送信されません。";
 const style = document.createElement("style");
-style.textContent = "#photoPreview{animation:flip 1.1s cubic-bezier(.2,.7,.2,1) both}\\n@keyframes flip{from{transform:perspective(900px) rotateY(90deg);filter:brightness(2.2)}to{transform:perspective(900px) rotateY(0)}}\\n@media (prefers-reduced-motion:reduce){#photoPreview{animation:none}}";
+style.textContent = `
+#photoPreview{animation:flip 1.1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes flip{from{transform:perspective(900px) rotateY(90deg);filter:brightness(2.2)}to{transform:perspective(900px) rotateY(0)}}
+@media (prefers-reduced-motion:reduce){#photoPreview{animation:none}}`;
 document.head.append(style);
 })();
