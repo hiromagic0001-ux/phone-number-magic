@@ -71,7 +71,7 @@ const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080
 let tarotArtPromise=null;async function createCodeBaseCanvas(width=720,height=1080){const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!tarotArtPromise){tarotArtPromise=new Promise((resolve,reject)=>{const art=new Image();art.onload=()=>resolve(art);art.onerror=()=>reject(Error("タロット画像を読み込めませんでした。"));art.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(tarotSvg);});}const art=await tarotArtPromise;ctx.drawImage(art,0,0,width,height);return canvas;}
 function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
 function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
-const GRID_COLS=24,GRID_ROWS=28,REPEATS=5,MARK_STRENGTH=48;
+const GRID_COLS=24,GRID_ROWS=28,REPEATS=5,MARK_STRENGTH=56;
 function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COLS),mX=w*.045,mY=h*.045,innerW=w-2*mX,innerH=h-2*mY;return {x:Math.floor(mX+x*innerW/GRID_COLS),y:Math.floor(mY+y*innerH/GRID_ROWS),x2:Math.floor(mX+(x+1)*innerW/GRID_COLS),y2:Math.floor(mY+(y+1)*innerH/GRID_ROWS)}}
 function luminanceAt(d,i){return .299*d[i]+.587*d[i+1]+.114*d[i+2]}
 function maskSign(x,y){const gx=Math.floor(x/12),gy=Math.floor(y/15);let v=(Math.imul(gx+1,0x9e3779b1)^Math.imul(gy+1,0x85ebca6b)^0x4d414749)|0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);v^=v>>>16;return (v&1)?1:-1}
