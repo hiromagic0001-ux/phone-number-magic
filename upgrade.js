@@ -58,8 +58,8 @@ function solve(from, to) {
   }
   return m.map((row, i) => row[8] / row[i]);
 }
-function warp(src, corners) {
-  const h = solve([[6, 6], [354, 6], [354, 534], [6, 534]], corners), out = new ImageData(360, 540);
+function warp(src, corners, ix = 6, iy = 6, dx = 0, dy = 0) {
+  const h = solve([[ix, iy], [360 - ix, iy], [360 - ix, 540 - iy], [ix, 540 - iy]].map(([x, y]) => [x + dx, y + dy]), corners), out = new ImageData(360, 540);
   for (let y = 0; y < 540; y++) for (let x = 0; x < 360; x++) {
     const d = h[6] * x + h[7] * y + 1;
     const u = Math.max(0, Math.min(src.width - 1, Math.round((h[0] * x + h[1] * y + h[2]) / d)));
@@ -72,7 +72,7 @@ function warp(src, corners) {
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版6）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版7）";
 /* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
 const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
@@ -136,7 +136,20 @@ function order(list) {
 async function decode() {
   const src = still.getContext("2d").getImageData(0, 0, still.width, still.height);
   const fixed = warp(src, order(points));
-  const found = readStars(fixed);
+  guide.textContent = "解析中…";
+  await new Promise(r => setTimeout(r, 50));
+  let found = readStars(fixed);
+  if (!found) {
+    /* ずれを少しずつ補正し、一番多く出た番号を採用する */
+    const votes = {}, corners = order(points);
+    for (const ix of [1, 6, 11, 17]) for (const iy of [1, 6, 11, 17])
+      for (const dx of [-5, 0, 5]) for (const dy of [-5, 0, 5]) {
+        const n = readStars(warp(src, corners, ix, iy, dx, dy));
+        if (n) votes[n] = (votes[n] || 0) + 1;
+      }
+    const top = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+    found = top && top[1] >= 2 ? top[0] : null;
+  }
   debug.width = 360; debug.height = 540;
   debug.getContext("2d").putImageData(fixed, 0, 0);
   debug.style.display = found ? "none" : "block";
