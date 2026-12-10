@@ -96,20 +96,30 @@ function unpackPhone(packed,length){
  }
  return enc.encode(chars.join(""));
 }
+const PILOT_CELLS=[0,22,44,66,88,110];
+function dataCell(bit,repeat){
+ const bandStart=repeat*134,used=new Set(PILOT_CELLS);
+ const available=[];
+ for(let i=0;i<134;i++)if(!used.has(i))available.push(i);
+ return bandStart+available[(bit*5+repeat*29)%128];
+}
+function alterCell(d,w,h,cell,delta){
+ const q=cellRect(cell,w,h);
+ for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
+  const i=(y*w+x)*4;
+  for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta));
+ }
+}
 function writePayload(imageData,payload){
  const packed=packPhone(payload),crc=crc16(payload);
  const header=new Uint8Array([80,77,56,payload.length,(crc>>8)&255,crc&255]);
  const bits=bytesToBits(new Uint8Array([...header,...packed]));
- if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
+ if(bits.length>128)throw Error("電話番号が長すぎます。");
  const {data:d,width:w,height:h}=imageData;
- // Five independent copies, each spread through a separate band of the card.
- for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
-  const cell=repeat*134+((bit*5+repeat*29)%134);
-  const q=cellRect(cell,w,h),delta=bits[bit]?13:-13;
-  for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
-   const i=(y*w+x)*4;
-   for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta));
-  }
+ // Each band has six known calibration marks plus 128 data cells.
+ for(let repeat=0;repeat<REPEATS;repeat++){
+  for(let p=0;p<PILOT_CELLS.length;p++)alterCell(d,w,h,repeat*134+PILOT_CELLS[p],p<3?13:-13);
+  for(let bit=0;bit<bits.length;bit++)alterCell(d,w,h,dataCell(bit,repeat),bits[bit]?13:-13);
  }
 }
 function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,angle=0,out){
@@ -147,15 +157,21 @@ function extractPayload(imageData,baseline,diagnostic){
  for(let i=0;i<n;i++){const x=baseMeans[i],y=cameraMeans[i];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
  const denom=n*sxx-sx*sx,gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1,bias=(sy-gain*sx)/n;
  const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
- // Estimate exposure offset independently for each band, then use a 3-of-5 vote.
+ // Calibrate each band from known positive/negative pilot marks, then use a 3-of-5 vote.
+ const pilotOffsets=[];
+ for(let repeat=0;repeat<REPEATS;repeat++){
+  const start=repeat*134;
+  const positive=PILOT_CELLS.slice(0,3).map(p=>residuals[start+p]).reduce((a,b)=>a+b,0)/3;
+  const negative=PILOT_CELLS.slice(3).map(p=>residuals[start+p]).reduce((a,b)=>a+b,0)/3;
+  pilotOffsets.push({center:(positive+negative)/2,amplitude:(positive-negative)/2});
+ }
  const bits=[],scores=[];
  for(let bit=0;bit<128;bit++){
   const copies=[];
   for(let repeat=0;repeat<REPEATS;repeat++){
-   const bandStart=repeat*134,cell=bandStart+((bit*5+repeat*29)%134);
-   const band=residuals.slice(bandStart,bandStart+134).slice().sort((a,b)=>a-b);
-   const bandOffset=(band[66]+band[67])/2;
-   copies.push(residuals[cell]-bandOffset);
+   const cell=dataCell(bit,repeat),cal=pilotOffsets[repeat];
+   const scale=Math.max(2,Math.abs(cal.amplitude));
+   copies.push((residuals[cell]-cal.center)/scale);
   }
   copies.sort((a,b)=>a-b);
   const score=copies[2];
