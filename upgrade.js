@@ -104,8 +104,8 @@ function readStars(img) {
 }
 makeSecretCard = async () => {
   const input = $("#phone"), status = $("#actionStatus");
-  const phone = input.value.replace(/[-\\s()]/g, "");
-  if (!/^\\d{10,11}$/.test(phone)) { status.textContent = "電話番号を10〜11桁で入力してください。"; return; }
+  const phone = input.value.replace(/[-\s()]/g, "");
+  if (!/^\d{10,11}$/.test(phone)) { status.textContent = "電話番号を10〜11桁で入力してください。"; return; }
   const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d");
   c.fillStyle = "#08122b";
   c.fillRect(48, 635, 624, 320);
