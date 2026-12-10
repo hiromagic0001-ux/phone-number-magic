@@ -12,7 +12,7 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:cover;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・傾き補正</p><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・読み取り診断</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
 <p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
@@ -131,7 +131,7 @@ function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,angle=0,out){
  else{ctx.save();ctx.translate(180,270);ctx.rotate(angle*Math.PI/180);ctx.drawImage(source,sx,sy,cw,ch,-180,-270,360,540);ctx.restore()}
  return ctx.getImageData(0,0,360,540);
 }
-function extractPayload(imageData,baseline){
+function extractPayload(imageData,baseline,diagnostic){
  const {data:d,width:w,height:h}=imageData,base=baseline.data;
  const baseMeans=[],cameraMeans=[];
  for(let cell=0;cell<GRID_COLS*GRID_ROWS;cell++){
@@ -147,12 +147,18 @@ function extractPayload(imageData,baseline){
  const denom=n*sxx-sx*sx,gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1,bias=(sy-gain*sx)/n;
  const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
  const sorted=[...residuals].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
- const bits=[];
+ const bits=[],scores=[];
  for(let bit=0;bit<144;bit++){
   let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[repeat*144+bit]-offset;
-  bits.push(score>0?1:0);
+  scores.push(score/REPEATS);bits.push(score>0?1:0);
  }
  const bytes=bitsToBytes(bits),length=bytes[4],packedLength=Math.ceil(length/2);
+ const magic=[80,77,71,54],headerMatches=magic.reduce((sum,value,index)=>{
+  let matches=0;for(let b=0;b<8;b++)if(((bytes[index]>>(7-b))&1)===((value>>(7-b))&1))matches++;
+  return sum+matches;
+ },0);
+ const signal=scores.slice(0,32).reduce((sum,value)=>sum+Math.abs(value),0)/32;
+ if(diagnostic){diagnostic.headerMatches=headerMatches;diagnostic.signal=signal;diagnostic.length=length;diagnostic.gain=gain;}
  if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==54||length<10||length>20)return null;
  const packed=bytes.slice(8,8+packedLength),payload=unpackPhone(packed,length),got=(bytes[5]<<8)|bytes[6];
  if(payload.length!==length||crc16(payload)!==got)return null;
@@ -188,7 +194,7 @@ async function captureMagicCard(){
   const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});
   const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);
   const baseline=refCtx.getImageData(0,0,360,540);
-  let payload=null;
+  let payload=null,bestDiagnostic={headerMatches:-1,signal:0,length:0,gain:0};
   const workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;
   document.getElementById("answer").classList.add("hidden");
   // Try no rotation first, then small camera/card tilt corrections.
@@ -202,12 +208,15 @@ async function captureMagicCard(){
    for(const angle of pass.angles)for(const zoom of pass.zooms)for(const shiftY of pass.shifts)for(const shiftX of pass.shifts){
     tried++;
     const candidate=normalizeGuideFrame(canvas,zoom,shiftX,shiftY,angle,workCanvas);
-    payload=extractPayload(candidate,baseline);
+    const diagnostic={};
+    payload=extractPayload(candidate,baseline,diagnostic);
+    if(diagnostic.headerMatches>bestDiagnostic.headerMatches||
+      (diagnostic.headerMatches===bestDiagnostic.headerMatches&&diagnostic.signal>bestDiagnostic.signal))bestDiagnostic=diagnostic;
     if(payload)break;
    }
    if(payload)break;
   }
-  if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"通りの位置・拡大率・傾きを検査）。カードの四隅が枠内に入るように合わせてください。");
+  if(!payload)throw Error("秘密情報を復元できませんでした（"+tried+"候補を検査）。\n診断：識別ヘッダー "+Math.max(0,bestDiagnostic.headerMatches)+"/32 bit一致、信号強度 "+(bestDiagnostic.signal||0).toFixed(1)+"、推定長 "+(bestDiagnostic.length||0)+"文字。\nヘッダー一致が低い場合は画面撮影・位置合わせ、32に近いのに失敗する場合は埋め込み信号または復号処理が疑われます。");
   document.getElementById("result").textContent=dec.decode(payload);
   document.getElementById("answer").classList.remove("hidden");
  }catch(e){
