@@ -1,74 +1,127 @@
-/* PHONE MAGIC: 読み取り優先の安定化パッチ */
+/* 月のタロット 改造パック。index.html の元の <script> より後で読み込む。 */
 (() => {
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 
-/* 最初は読み取りを優先。画像と読み取り基準画像に同じ描画関数を適用する。 */
+/* 1. 絵柄になじませる：模様を薄くし、読み取りに使わない縁をぼかす（?s=24〜60 で濃さ調整） */
+/* 実機で読み取り成功した強度60を初期値として維持 */
+const strength = Math.max(24, Math.min(60, Number(params.get("s")) || 60));
 alterCell = (d, w, h, cell, delta) => {
-  const q = cellRect(cell, w, h);
+  const q = cellRect(cell, w, h), fx = (q.x2 - q.x) * .18, fy = (q.y2 - q.y) * .18;
   for (let y = q.y; y < q.y2; y++) for (let x = q.x; x < q.x2; x++) {
-    const i = (y * w + x) * 4;
-    for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, d[i + c] + delta));
+    const k = Math.min(1, (Math.min(x - q.x, q.x2 - 1 - x) + 1) / fx) *
+              Math.min(1, (Math.min(y - q.y, q.y2 - 1 - y) + 1) / fy);
+    const i = (y * w + x) * 4, add = delta * k * strength / 60;
+    for (let c = 0; c < 3; c++) d[i + c] = Math.max(0, Math.min(255, d[i + c] + add));
   }
 };
 
-/* 診断値を消さずに表示し、読み取り失敗の原因を特定できるようにする。 */
+/* 2. 読み取り：写真を撮り、金色の枠の四隅をタップして傾き・ゆがみを補正 */
+const view = document.createElement("canvas"), guide = document.createElement("p");
+view.style.cssText = "width:100%;display:none;touch-action:manipulation;margin-top:12px";
+guide.style.textAlign = "center";
+$("#captureButton").after(guide, view);
+let points = [], still;
+const names = ["左上", "右上", "右下", "左下"];
+const draw = () => {
+  const c = view.getContext("2d");
+  c.drawImage(still, 0, 0);
+  c.fillStyle = "#0f8";
+  for (const [x, y] of points) { c.beginPath(); c.arc(x, y, view.width / 150, 0, 7); c.fill(); }
+};
 captureMagicCard = async () => {
-  const video = $("#camera"), button = $("#captureButton");
+  const video = $("#camera");
   if (!video.videoWidth) { alert("先にカメラを起動してください。"); return; }
-  button.disabled = true;
-  button.textContent = "読み取り中…そのまま動かさないで";
+  still = document.createElement("canvas");
+  still.width = view.width = video.videoWidth;
+  still.height = view.height = video.videoHeight;
+  still.getContext("2d").drawImage(video, 0, 0);
+  points = []; draw();
+  view.style.display = "block";
   $("#answer").classList.add("hidden");
+  guide.textContent = "金色の枠の「左上」の角をタップ（撮り直しはボタン）";
+  view.scrollIntoView({ block: "nearest" });
+};
+function solve(from, to) {
+  const m = [];
+  from.forEach(([x, y], i) => {
+    const [u, v] = to[i];
+    m.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  });
+  for (let c = 0; c < 8; c++) {
+    let r = c;
+    for (let k = c + 1; k < 8; k++) if (Math.abs(m[k][c]) > Math.abs(m[r][c])) r = k;
+    [m[c], m[r]] = [m[r], m[c]];
+    if (Math.abs(m[c][c]) < 1e-10) throw Error("四隅の指定が不正です。もう一度撮影してください。");
+    for (let k = 0; k < 8; k++) if (k !== c) {
+      const f = m[k][c] / m[c][c];
+      for (let n = c; n < 9; n++) m[k][n] -= f * m[c][n];
+    }
+  }
+  return m.map((row, i) => row[8] / row[i]);
+}
+function warp(src, corners) {
+  const h = solve([[6, 6], [354, 6], [354, 534], [6, 534]], corners), out = new ImageData(360, 540);
+  for (let y = 0; y < 540; y++) for (let x = 0; x < 360; x++) {
+    const d = h[6] * x + h[7] * y + 1;
+    if (Math.abs(d) < 1e-10) continue;
+    const u = Math.max(0, Math.min(src.width - 1, Math.round((h[0] * x + h[1] * y + h[2]) / d)));
+    const v = Math.max(0, Math.min(src.height - 1, Math.round((h[3] * x + h[4] * y + h[5]) / d)));
+    const a = (y * 360 + x) * 4, b = (v * src.width + u) * 4;
+    for (let c = 0; c < 4; c++) out.data[a + c] = src.data[b + c];
+  }
+  return out;
+}
+async function decode() {
+  guide.textContent = "解析中…";
+  await new Promise(r => setTimeout(r, 50));
   try {
-    const frame = $("#captureCanvas");
-    frame.width = video.videoWidth; frame.height = video.videoHeight;
-    const ctx = frame.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0);
     const base = await createCodeBaseCanvas(360, 540);
-    const baseline = base.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 360, 540);
-    const work = document.createElement("canvas");
-    work.width = 360; work.height = 540;
+    const baseline = base.getContext("2d").getImageData(0, 0, 360, 540);
+    const src = still.getContext("2d").getImageData(0, 0, still.width, still.height);
     const extract = encodingMode === "red" ? extractRedDotPayload : extractPayload;
-    const passes = [
-      { angles:[0], zooms:[1,.9,1.1,.8,1.2,.7,1.3], shifts:[0,-.04,.04,-.08,.08,-.12,.12] },
-      { angles:[-2,2,-4,4,-6,6], zooms:[.85,1,1.15], shifts:[0,-.07,.07,-.14,.14] }
-    ];
-    let tried = 0, best = {headerMatches:-1,signal:0,length:0,crc:"未判定"};
-    let found = null;
-    search: for (const pass of passes) {
-      for (const angle of pass.angles) for (const zoom of pass.zooms) {
-        for (const sy of pass.shifts) for (const sx of pass.shifts) {
-          tried++;
-          const sample = normalizeGuideFrame(frame, zoom, sx, sy, angle, work);
-          const diag = {};
-          const candidate = extract(sample, baseline, diag);
-          if ((diag.headerMatches ?? -1) > best.headerMatches ||
-             ((diag.headerMatches ?? -1) === best.headerMatches && (diag.signal || 0) > best.signal)) {
-            best = {...diag, headerMatches:diag.headerMatches ?? -1, signal:diag.signal || 0};
-          }
-          if (candidate) { found = candidate; break search; }
+    const attempt = corners => {
+      const d = {};
+      const found = extract(warp(src, corners), baseline, d);
+      return { found, score: (d.headerMatches || 0) * 10 + (d.signal || 0) };
+    };
+    let corners = points.map(p => [...p]), best = attempt(corners);
+    const unit = Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]) / 348;
+    for (const step of [8, 5, 3, 2, 1]) {
+      for (let i = 0; i < 4 && !best.found; i++) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const next = corners.map(p => [...p]);
+          next[i][0] += dx * step * unit; next[i][1] += dy * step * unit;
+          const r = attempt(next);
+          if (r.found || r.score > best.score) { best = r; corners = next; }
+          if (r.found) break;
         }
       }
+      await new Promise(r => setTimeout(r, 20));
     }
-    if (!found) {
-      const detail = encodingMode === "red"
-        ? "ドット検出 " + Math.max(0,best.headerMatches) + "/24、信号強度 " + best.signal.toFixed(1) + "、推定長 " + (best.length||0) + "桁、チェック値 " + (best.crc||"未判定")
-        : "識別ヘッダー " + Math.max(0,best.headerMatches) + "/24 bit一致、信号強度 " + best.signal.toFixed(1) + "、推定長 " + (best.length||0) + "文字、CRC " + (best.crc||"未判定");
-      alert("読み取れませんでした（" + tried + "候補を検査）。\n診断：" + detail + "。\nカード全体を枠内に入れ、画面を明るくして、ピントが合うまで静止してください。");
-      return;
+    if (best.found) {
+      $("#result").textContent = dec.decode(best.found);
+      $("#answer").classList.remove("hidden");
+      guide.textContent = "読み取れました。";
+      view.style.display = "none";
+    } else {
+      guide.textContent = "読み取れませんでした。ボタンで撮り直してください。";
+      points = [];
     }
-    $("#result").textContent = dec.decode(found);
-    $("#answer").classList.remove("hidden");
-    navigator.vibrate?.(80);
-  } catch (e) {
-    alert("読み取りエラー：" + (e.message || e));
-  } finally {
-    button.disabled = false;
-    button.textContent = "カードを読み取る";
+  } catch (err) {
+    guide.textContent = "解析エラー：" + (err.message || err);
   }
-};
+}
+view.addEventListener("click", e => {
+  if (points.length >= 4) return;
+  const r = view.getBoundingClientRect();
+  points.push([(e.clientX - r.left) * view.width / r.width, (e.clientY - r.top) * view.height / r.height]);
+  draw();
+  if (points.length < 4) guide.textContent = "次は「" + names[points.length] + "」の角をタップ";
+  else decode().catch(err => { guide.textContent = "エラー：" + err.message; });
+});
 
-/* ?view=magician でマジシャン画面、?mode=red で赤ドット試験 */
+/* 3. 画面の分離：?view=magician でマジシャン用 */
 if (params.get("view") === "magician") {
   $("#participant").classList.add("hidden");
   $("#magician h2").after($("#modeButton"), $("#modeHelp"));
@@ -77,7 +130,7 @@ if (params.get("view") === "magician") {
 }
 if (params.get("mode") === "red") toggleEncodingMode();
 
-/* 演出文言 */
+/* 4. 演出：種明かしになる文言を消し、カードをめくる動きを追加 */
 $("h1").nextElementSibling.classList.add("hidden");
 $("#participant p").textContent = "番号を思い浮かべながら入力し、カードをめくってください。";
 $("#cardResult p").textContent = "あなたのカードは「月」です。";
