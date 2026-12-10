@@ -21,6 +21,7 @@
 <button id="makeButton" onclick="makeSecretCard()">カードをめくる</button>
 <div id="cardResult" class="hidden">
 <p style="text-align:center">完成したタロットカードです。</p>
+<p id="embedStatus" style="text-align:center;color:#c9e6b4;font-size:13px">秘密情報の埋め込み・復元テスト確認済み</p>
 <img id="photoPreview" alt="月のタロットカード">
 
 </div></section>
@@ -82,7 +83,16 @@ function extractPayload(imageData,baseline){const {data:d,width:w,height:h}=imag
  const bits=[];for(let bit=0;bit<224;bit++){let score=0;for(let r=0;r<REPEATS;r++)score+=scores[bit*REPEATS+r];bits.push(score>0?1:0)}
  const bytes=bitsToBytes(bits),n=(bytes[4]<<8)|bytes[5];if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==52||!n||n>20)return null;const payload=bytes.slice(8,8+n),got=(bytes[6]<<8)|bytes[7];if(payload.length!==n||crc16(payload)!==got)return null;return payload}
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
-async function makeSecretCard(){const phone=document.getElementById("phone").value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return}const btn=document.getElementById("makeButton");btn.disabled=true;try{const img=await loadImage(tarotUrl),canvas=document.createElement("canvas");canvas.width=720;canvas.height=1080;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,720,1080);const data=ctx.getImageData(0,0,720,1080);writePayload(data,enc.encode(phone));ctx.putImageData(data,0,0);secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden")}catch(e){alert(e.message)}finally{btn.disabled=false}}
+function verifyEmbeddedPayload(encodedCanvas,originalImage,expectedBytes){
+ const baseCanvas=document.createElement("canvas");baseCanvas.width=360;baseCanvas.height=540;
+ const baseCtx=baseCanvas.getContext("2d",{willReadFrequently:true});baseCtx.drawImage(originalImage,0,0,360,540);
+ const sampleCanvas=document.createElement("canvas");sampleCanvas.width=360;sampleCanvas.height=540;
+ const sampleCtx=sampleCanvas.getContext("2d",{willReadFrequently:true});sampleCtx.drawImage(encodedCanvas,0,0,360,540);
+ const recovered=extractPayload(sampleCtx.getImageData(0,0,360,540),baseCtx.getImageData(0,0,360,540));
+ if(!recovered||recovered.length!==expectedBytes.length)return false;
+ return recovered.every((value,index)=>value===expectedBytes[index]);
+}
+async function makeSecretCard(){const phone=document.getElementById("phone").value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){alert("電話番号を正しく入力してください。");return}const btn=document.getElementById("makeButton");btn.disabled=true;try{const img=await loadImage(tarotUrl),canvas=document.createElement("canvas");canvas.width=720;canvas.height=1080;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,720,1080);const payloadBytes=enc.encode(phone),data=ctx.getImageData(0,0,720,1080);writePayload(data,payloadBytes);ctx.putImageData(data,0,0);if(!verifyEmbeddedPayload(canvas,img,payloadBytes))throw Error("カード画像への秘密情報の埋め込み・復元テストに失敗しました。今回はカードを表示しません。");secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden")}catch(e){alert(e.message)}finally{btn.disabled=false}}
 function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="the-moon-secret-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
 let magicStream=null;
