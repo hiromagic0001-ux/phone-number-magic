@@ -98,13 +98,15 @@ function unpackPhone(packed,length){
 }
 function writePayload(imageData,payload){
  const packed=packPhone(payload),crc=crc16(payload);
- const header=new Uint8Array([80,77,71,54,payload.length,(crc>>8)&255,crc&255,0]);
+ const header=new Uint8Array([80,77,71,55,payload.length,(crc>>8)&255,crc&255,0]);
  const bits=bytesToBits(new Uint8Array([...header,...packed]));
  if(bits.length*REPEATS>GRID_COLS*GRID_ROWS)throw Error("電話番号が長すぎます。");
  const {data:d,width:w,height:h}=imageData;
- // Interleaved repetition spreads each bit across the whole card for camera tolerance.
+ // Place four copies in separate card bands with a permutation inside each band.
+ // This prevents all copies from sharing the same narrow vertical strip.
  for(let bit=0;bit<bits.length;bit++)for(let repeat=0;repeat<REPEATS;repeat++){
-  const q=cellRect(repeat*144+bit,w,h),delta=bits[bit]?13:-13;
+  const cell=repeat*168+((bit*5+repeat*29)%168);
+  const q=cellRect(cell,w,h),delta=bits[bit]?13:-13;
   for(let y=q.y;y<q.y2;y++)for(let x=q.x;x<q.x2;x++){
    const i=(y*w+x)*4;
    for(let c=0;c<3;c++)d[i+c]=Math.max(0,Math.min(255,d[i+c]+delta));
@@ -146,20 +148,38 @@ function extractPayload(imageData,baseline,diagnostic){
  for(let i=0;i<n;i++){const x=baseMeans[i],y=cameraMeans[i];sx+=x;sy+=y;sxx+=x*x;sxy+=x*y}
  const denom=n*sxx-sx*sx,gain=Math.abs(denom)>1e-6?(n*sxy-sx*sy)/denom:1,bias=(sy-gain*sx)/n;
  const residuals=baseMeans.map((v,i)=>cameraMeans[i]-(gain*v+bias));
- const sorted=[...residuals].sort((a,b)=>a-b),offset=sorted[Math.floor(sorted.length/2)];
+ // Remove slowly varying lighting/exposure changes locally, not with one global offset.
+ const centered=new Array(residuals.length);
+ for(let cell=0;cell<residuals.length;cell++){
+  const cx=cell%GRID_COLS,cy=Math.floor(cell/GRID_COLS),near=[];
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+   if(dx===0&&dy===0)continue;
+   const x=cx+dx,y=cy+dy;
+   if(x>=0&&x<GRID_COLS&&y>=0&&y<GRID_ROWS)near.push(residuals[y*GRID_COLS+x]);
+  }
+  near.sort((a,b)=>a-b);
+  centered[cell]=residuals[cell]-(near[Math.floor(near.length/2)]||0);
+ }
  const bits=[],scores=[];
  for(let bit=0;bit<144;bit++){
-  let score=0;for(let repeat=0;repeat<REPEATS;repeat++)score+=residuals[repeat*144+bit]-offset;
-  scores.push(score/REPEATS);bits.push(score>0?1:0);
+  const copies=[];
+  for(let repeat=0;repeat<REPEATS;repeat++){
+   const cell=repeat*168+((bit*5+repeat*29)%168);
+   copies.push(centered[cell]);
+  }
+  copies.sort((a,b)=>a-b);
+  const score=(copies[1]+copies[2])/2;
+  scores.push(score);
+  bits.push(score>0?1:0);
  }
  const bytes=bitsToBytes(bits),length=bytes[4],packedLength=Math.ceil(length/2);
- const magic=[80,77,71,54],headerMatches=magic.reduce((sum,value,index)=>{
+ const magic=[80,77,71,55],headerMatches=magic.reduce((sum,value,index)=>{
   let matches=0;for(let b=0;b<8;b++)if(((bytes[index]>>(7-b))&1)===((value>>(7-b))&1))matches++;
   return sum+matches;
  },0);
  const signal=scores.slice(0,32).reduce((sum,value)=>sum+Math.abs(value),0)/32;
  if(diagnostic){diagnostic.headerMatches=headerMatches;diagnostic.signal=signal;diagnostic.length=length;diagnostic.gain=gain;}
- if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==54||length<10||length>20)return null;
+ if(bytes[0]!==80||bytes[1]!==77||bytes[2]!==71||bytes[3]!==55||length<10||length>20)return null;
  const packed=bytes.slice(8,8+packedLength),payload=unpackPhone(packed,length),got=(bytes[5]<<8)|bytes[6];
  if(payload.length!==length||crc16(payload)!==got)return null;
  return payload;
