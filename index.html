@@ -281,4 +281,19 @@ document.getElementById("captureButton").addEventListener("click",()=>{captureMa
 document.getElementById("copyButton").addEventListener("click",()=>{copyNumber()});
 </script><!-- pages-deploy-refresh-2026-12-10 -->
 <script src="upgrade.js?v=14"></script>
-</body></html>
+<script>
+if (new URLSearchParams(location.search).get("view") === "magician") {
+  const link = location.origin + location.pathname;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = "相手に送る";
+  b.style.cssText = "display:block;margin:12px auto";
+  b.onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({url: link});
+      else { await navigator.clipboard.writeText(link); b.textContent = "リンクをコピーしました"; }
+    } catch {}
+  };
+  document.body.prepend(b);
+}
+</script></body></html>
