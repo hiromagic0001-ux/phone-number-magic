@@ -192,7 +192,7 @@ function extractPayload(imageData,baseline,diagnostic){
  let recovered=validCandidate(original),repair="none";
  if(!recovered&&original[0]===80&&original[1]===77&&original[2]===56){
   const weak=scores.map((v,i)=>({i,confidence:Math.abs(v)}))
-   .filter(x=>x.i>=24).sort((a,b)=>a.confidence-b.confidence).slice(0,24).map(x=>x.i);
+   .sort((a,b)=>a.confidence-b.confidence).slice(0,28).map(x=>x.i);
   for(let a=0;a<weak.length&&!recovered;a++){
    const trial=original.slice();trial[weak[a]>>3]^=1<<(7-(weak[a]&7));
    recovered=validCandidate(trial);if(recovered)repair="1-bit";
