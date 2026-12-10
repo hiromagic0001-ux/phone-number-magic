@@ -12,22 +12,22 @@
 .camera-stage{position:relative;width:100%;height:min(68vh,620px);min-height:300px;background:#080810;border:1px solid #b9955a;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}.camera-stage video{width:100%;height:100%;object-fit:cover;background:#080810}.scan-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:84%;aspect-ratio:2/3;border:2px solid rgba(245,220,160,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.22);pointer-events:none}.scan-guide span{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#f5dca0;background:rgba(8,8,16,.82);padding:5px 10px;border-radius:20px;font-size:12px}.camera-stage:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.08);pointer-events:none}#captureButton:disabled{opacity:.45;cursor:not-allowed}</style>
 </head>
 <body><main>
-<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">読み取り方式改良版 2026.12.10・5重誤り訂正</p><p class="sub">月が、あなたの秘密を知っている。</p>
+<h1>THE MAGIC OF THE MOON</h1><p style="text-align:center;font-size:11px;color:#d9bd83">STAGE 1｜高コントラスト秘密コード</p><p class="sub">月が、あなたの秘密を知っている。</p>
 <section class="panel" id="participant">
 <h2>あなたの電話番号を入力してください</h2>
-<p>電話番号を入力すると、秘密を宿したタロットカードが自動で現れます。</p>
+<p>まずは絵柄を使わず、カメラで読み取りやすい秘密コードだけを表示します。読み取りの安定を確認してから、少しずつ絵柄になじませます。</p>
 <label for="phone">電話番号</label>
 <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="電話番号を入力">
 <button id="makeButton" type="button">カードをめくる</button>
 <p id="actionStatus" role="status" aria-live="polite" style="text-align:center;min-height:1.6em;color:#e8d39f;font-size:13px"></p>
 <div id="cardResult" class="hidden">
-<p style="text-align:center">完成したタロットカードです。</p>
+<p style="text-align:center">完成した秘密コードです。</p>
 <p id="embedStatus" style="text-align:center;color:#c9e6b4;font-size:13px">秘密情報の埋め込み・復元テスト確認済み</p>
-<img id="photoPreview" alt="月のタロットカード">
+<img id="photoPreview" alt="高コントラストの秘密コード">
 
 </div></section>
 <section class="panel" id="magician">
-<h2>マジシャン専用カメラ</h2><p>相手が表示しているタロットカードを、その場でカメラに映してください。画像ファイルの受け渡しは不要です。</p>
+<h2>マジシャン専用カメラ</h2><p>相手が表示している秘密コードを、その場でカメラに映してください。画像ファイルの受け渡しは不要です。</p>
 <div class="camera-stage"><video id="camera" playsinline autoplay muted></video><div class="scan-guide" aria-hidden="true"><span>カードをこの枠に合わせる</span></div></div>
 <button id="startCamera" type="button">カメラを起動</button>
 <button id="captureButton" type="button" disabled>カードを読み取る</button>
@@ -35,7 +35,7 @@
 <div id="answer" class="hidden"><p style="text-align:center">カードが告げる番号</p><div id="result"></div><button id="copyButton" type="button">番号をコピー</button></div>
 <p class="note">相手のスマホ画面を明るくし、カードの四隅を枠の四隅に合わせてください。枠はカメラ映像に重ねて表示されます。真正面から、反射を避けてピントが合ってから読み取ります。</p>
 </section>
-<p class="note">電話番号はサーバーへ送信されません。QRコードは表示しません。電話番号はカード全体の細かな自然な明暗変化に分散して埋め込み、QRコード状の四角い模様は作りません。読み取り時はカードの縦横比・位置・拡大率を複数段階で補正し、画素単位の模様の相関と誤読防止チェックで読み取ります。撮影条件によって失敗する場合があります。暗号化ではありません。</p>
+<p class="note">電話番号はサーバーへ送信されません。QRコードは表示しません。電話番号は高コントラストの秘密コードとして表示します。まず読み取り成功を優先し、その後、コードのコントラストや配置を段階的に調整して絵柄へなじませます。読み取り時はカードの縦横比・位置・拡大率を複数段階で補正し、画素単位の模様の相関と誤読防止チェックで読み取ります。撮影条件によって失敗する場合があります。暗号化ではありません。</p>
 </main>
 <script>
 let secretBlob=null;
@@ -68,11 +68,11 @@ const tarotSvg=`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1080
 <g fill="#e1bd63"><path d="M78 910q-25-35 0-45 25 10 0 45m0 0q-20 20-38 5 7-22 38-5m0 0q28-17 39 5-18 17-39-5"/><path d="M642 910q-25-35 0-45 25 10 0 45m0 0q-20 20-38 5 7-22 38-5m0 0q28-17 39 5-18 17-39-5"/></g>
 <path d="M54 965H666" stroke="#d1ae6b" stroke-width="3"/><text x="360" y="1015" text-anchor="middle" fill="#f4dda5" font-family="Georgia,serif" font-size="58" letter-spacing="7">THE MOON</text><text x="360" y="1038" text-anchor="middle" fill="#c9ad78" font-family="Georgia,serif" font-size="12" letter-spacing="4">THE SECRET IS WITHIN</text>
 </svg>`;
-const tarotUrl="./assets/the-moon-tarot.jpg?v=7";
+function createCodeBaseCanvas(width=720,height=1080){const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");ctx.fillStyle="#808080";ctx.fillRect(0,0,width,height);ctx.strokeStyle="#222";ctx.lineWidth=Math.max(4,width*.012);ctx.strokeRect(width*.02,height*.013,width*.96,height*.974);return canvas;}
 function bytesToBits(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);return bits}
 function bitsToBytes(bits){const out=[];for(let i=0;i+7<bits.length;i+=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|bits[i+j];out.push(v)}return new Uint8Array(out)}
-const GRID_COLS=24,GRID_ROWS=28,REPEATS=5,MARK_STRENGTH=12;
-function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COLS);return {x:Math.floor(x*w/GRID_COLS),y:Math.floor(y*h/GRID_ROWS),x2:Math.floor((x+1)*w/GRID_COLS),y2:Math.floor((y+1)*h/GRID_ROWS)}}
+const GRID_COLS=24,GRID_ROWS=28,REPEATS=5,MARK_STRENGTH=78;
+function cellRect(index,w,h){const x=index%GRID_COLS,y=Math.floor(index/GRID_COLS),mX=w*.045,mY=h*.045,innerW=w-2*mX,innerH=h-2*mY;return {x:Math.floor(mX+x*innerW/GRID_COLS),y:Math.floor(mY+y*innerH/GRID_ROWS),x2:Math.floor(mX+(x+1)*innerW/GRID_COLS),y2:Math.floor(mY+(y+1)*innerH/GRID_ROWS)}}
 function luminanceAt(d,i){return .299*d[i]+.587*d[i+1]+.114*d[i+2]}
 function maskSign(x,y){const gx=Math.floor(x/12),gy=Math.floor(y/15);let v=(Math.imul(gx+1,0x9e3779b1)^Math.imul(gy+1,0x85ebca6b)^0x4d414749)|0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);v^=v>>>16;return (v&1)?1:-1}
 function crc16(bytes){let crc=0xffff;for(const b of bytes){crc^=b<<8;for(let i=0;i<8;i++)crc=(crc&0x8000)?((crc<<1)^0x1021):(crc<<1);crc&=0xffff}return crc}
@@ -228,8 +228,8 @@ function extractPayload(imageData,baseline,diagnostic){
 }
 function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("タロットカードを読み込めませんでした。"));img.src=src})}
 function verifyEmbeddedPayload(encodedCanvas,originalImage,expectedBytes){
- const baseFull=document.createElement("canvas");baseFull.width=720;baseFull.height=1080;
- const baseFullCtx=baseFull.getContext("2d",{willReadFrequently:true});baseFullCtx.drawImage(originalImage,0,0,720,1080);
+ const baseFull=createCodeBaseCanvas(720,1080);
+ const baseFullCtx=baseFull.getContext("2d",{willReadFrequently:true});
  const baseCanvas=document.createElement("canvas");baseCanvas.width=360;baseCanvas.height=540;
  const baseCtx=baseCanvas.getContext("2d",{willReadFrequently:true});baseCtx.drawImage(baseFull,0,0,360,540);
  const sampleCanvas=document.createElement("canvas");sampleCanvas.width=360;sampleCanvas.height=540;
@@ -238,7 +238,7 @@ function verifyEmbeddedPayload(encodedCanvas,originalImage,expectedBytes){
  if(!recovered||recovered.length!==expectedBytes.length)return false;
  return recovered.every((value,index)=>value===expectedBytes[index]);
 }
-async function makeSecretCard(){const status=document.getElementById("actionStatus"),btn=document.getElementById("makeButton"),phoneInput=document.getElementById("phone");if(btn.disabled)return;const phone=phoneInput.value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){status.textContent="電話番号を正しく入力してください（数字・+・ハイフン、10〜20文字）。";phoneInput.focus();return}btn.disabled=true;status.textContent="カードを作成しています…";try{const img=await loadImage(tarotUrl),canvas=document.createElement("canvas");canvas.width=720;canvas.height=1080;const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0,720,1080);const payloadBytes=enc.encode(phone),data=ctx.getImageData(0,0,720,1080);writePayload(data,payloadBytes);ctx.putImageData(data,0,0);const verified=verifyEmbeddedPayload(canvas,img,payloadBytes);document.getElementById("embedStatus").textContent=verified?"カード内の秘密情報を確認しました。カメラでの読み取りは実機確認が必要です。":"カードを生成しました。秘密情報の内部確認は未完了です。";secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden");status.textContent="カードが完成しました。下に表示されています。"}catch(e){status.textContent="カードを作成できませんでした："+(e.message||e);alert(e.message||"カードを作成できませんでした。")}finally{btn.disabled=false}}
+async function makeSecretCard(){const status=document.getElementById("actionStatus"),btn=document.getElementById("makeButton"),phoneInput=document.getElementById("phone");if(btn.disabled)return;const phone=phoneInput.value.trim();if(!/^[0-9+()\- ]{10,20}$/.test(phone)){status.textContent="電話番号を正しく入力してください（数字・+・ハイフン、10〜20文字）。";phoneInput.focus();return}btn.disabled=true;status.textContent="カードを作成しています…";try{const canvas=createCodeBaseCanvas(720,1080);const ctx=canvas.getContext("2d",{willReadFrequently:true});const payloadBytes=enc.encode(phone),data=ctx.getImageData(0,0,720,1080);writePayload(data,payloadBytes);ctx.putImageData(data,0,0);const verified=verifyEmbeddedPayload(canvas,img,payloadBytes);document.getElementById("embedStatus").textContent=verified?"カード内の秘密情報を確認しました。カメラでの読み取りは実機確認が必要です。":"カードを生成しました。秘密情報の内部確認は未完了です。";secretBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));if(!secretBlob)throw Error("カード画像を作成できませんでした。");document.getElementById("photoPreview").src=URL.createObjectURL(secretBlob);document.getElementById("cardResult").classList.remove("hidden");document.getElementById("phone").value="";document.getElementById("phone").disabled=true;btn.classList.add("hidden");status.textContent="カードが完成しました。下に表示されています。"}catch(e){status.textContent="カードを作成できませんでした："+(e.message||e);alert(e.message||"カードを作成できませんでした。")}finally{btn.disabled=false}}
 function downloadCard(){if(!secretBlob)return;const a=document.createElement("a");a.href=URL.createObjectURL(secretBlob);a.download="the-moon-secret-card.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function loadFile(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};img.onerror=()=>reject(Error("画像を開けませんでした。"));img.src=url})}
 let magicStream=null;
@@ -254,7 +254,7 @@ async function captureMagicCard(){
   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);
   const refCanvas=document.createElement("canvas");refCanvas.width=360;refCanvas.height=540;
   const refCtx=refCanvas.getContext("2d",{willReadFrequently:true});
-  const refImg=await loadImage(tarotUrl);refCtx.drawImage(refImg,0,0,360,540);
+  const refBase=createCodeBaseCanvas(360,540);refCtx.drawImage(refBase,0,0,360,540);
   const baseline=refCtx.getImageData(0,0,360,540);
   let payload=null,bestDiagnostic={headerMatches:-1,signal:0,length:0,gain:0};
   const workCanvas=document.createElement("canvas");workCanvas.width=360;workCanvas.height=540;
