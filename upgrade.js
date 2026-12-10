@@ -38,7 +38,7 @@ captureMagicCard = async () => {
   points = []; draw();
   view.style.display = "block";
   $("#answer").classList.add("hidden");
-  guide.textContent = "金色の枠の4つの角をタップ（順番は自由）";
+  guide.textContent = "カードのいちばん外側の4つの角をタップ（順番は自由）";
   view.scrollIntoView({ block: "nearest" });
 };
 function solve(from, to) {
@@ -69,12 +69,13 @@ function warp(src, corners, ix = 6, iy = 6, dx = 0, dy = 0) {
   }
   return out;
 }
+tarotArtPromise = new Promise((resolve, reject) => { const art = new Image(); art.onload = () => resolve(art); art.onerror = () => reject(Error("タロット画像を読み込めませんでした。")); art.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"720\" height=\"1080\"><defs><linearGradient id=\"s\" x2=\"0\" y2=\"1\"><stop stop-color=\"#172440\"/><stop offset=\"1\" stop-color=\"#34506b\"/></linearGradient></defs><rect width=\"720\" height=\"1080\" rx=\"30\" fill=\"#e6d8b4\"/><rect x=\"40\" y=\"105\" width=\"640\" height=\"845\" fill=\"url(#s)\"/><g stroke=\"#1d1712\" stroke-width=\"4\" stroke-linejoin=\"round\"><path fill=\"#c9a24f\" d=\"M360 103L372 150 405 120 400 162 445 150 420 182 462 195 420 210 445 242 400 230 405 272 372 242 360 287 348 242 315 272 320 230 275 242 300 210 258 195 300 182 275 150 320 162 315 120 348 150Z\"/><circle cx=\"360\" cy=\"195\" r=\"62\" fill=\"#e3c675\"/><path fill=\"#c49c4c\" d=\"M372 135C325 150 318 180 338 192L322 208 342 212C330 228 345 245 372 255 270 272 270 118 372 135Z\"/><path fill=\"none\" d=\"M335 178q10-7 20 0M333 232q12 5 22 0\"/><path fill=\"#6f7650\" d=\"M40 660Q150 590 270 655T500 640T680 645V950H40Z\"/><path fill=\"#b8a578\" d=\"M78 700V600h66v100zM576 700V600h66v100z\"/><path fill=\"#8c4a37\" d=\"M70 600l41-24 41 24zM568 600l41-24 41 24z\"/><path fill=\"#1d1712\" d=\"M103 640h16v28h-16zM601 640h16v28h-16z\"/><path fill=\"#9a8a45\" d=\"M40 760Q200 700 360 755T680 740V950H40Z\"/><path fill=\"#cdb681\" d=\"M325 870C280 790 410 745 350 690Q320 665 350 635L362 637Q342 668 375 690C450 755 340 800 400 870Z\"/><path fill=\"#a97d4c\" d=\"M120 850L135 790Q130 750 175 735L180 695 195 712 215 700 205 740 235 745 205 765 200 850 182 850 178 805 155 815 150 850Z\"/><path fill=\"#77736a\" d=\"M600 850L585 790Q590 750 545 735L540 695 525 712 505 700 515 740 485 745 515 765 520 850 538 850 542 805 565 815 570 850Z\"/><path fill=\"#41607a\" d=\"M40 885Q200 845 360 870T680 865V950H40Z\"/><g fill=\"#a4472f\"><ellipse cx=\"360\" cy=\"905\" rx=\"22\" ry=\"38\"/><path d=\"M342 885Q300 875 305 835L322 860 330 835Q345 860 350 875ZM378 885Q420 875 415 835L398 860 390 835Q375 860 370 875Z\"/><path fill=\"none\" d=\"M340 900l-35 8M341 920l-30 18M380 900l35 8M379 920l30 18\"/></g><path fill=\"none\" d=\"M70 915h120M520 922h110M230 935h80M425 930h60\"/><path fill=\"none\" stroke-width=\"7\" d=\"M40 105h640v845H40z\"/><rect x=\"19\" y=\"19\" width=\"682\" height=\"1042\" rx=\"18\" fill=\"none\"/></g><g fill=\"#1d1712\" font-family=\"Georgia,serif\" text-anchor=\"middle\"><text x=\"360\" y=\"85\" font-size=\"46\" letter-spacing=\"8\">XVIII</text><text x=\"360\" y=\"1022\" font-size=\"52\" letter-spacing=\"9\">THE MOON</text></g></svg>"); });
 const debug = document.createElement("canvas");
 debug.style.cssText = "width:100%;display:none";
 view.after(debug);
-$("#magician h2").textContent = "マジシャン専用カメラ（星・版9）";
+$("#magician h2").textContent = "マジシャン専用カメラ（星・版11）";
 /* 星の方式：湖面の14列。各列の明るい星の高さが数字 */
-const starAt = (col, row) => [90 + col * 540 / 13, 660 + row * 30];
+const starAt = (col, row) => [90 + col * 540 / 13, 300 + row * 28];
 const check = n => String([...n].reduce((a, c) => (a * 10 + +c) % 97, 0)).padStart(2, "0");
 function readStars(img) {
   const light = (x, y) => {
@@ -104,28 +105,27 @@ function readStars(img) {
 }
 makeSecretCard = async () => {
   const input = $("#phone"), status = $("#actionStatus");
-  const phone = input.value.replace(/[-\s()]/g, "");
-  if (!/^0\d{9,10}$/.test(phone)) { status.textContent = "0から始まる10〜11桁の電話番号を入力してください。"; return; }
+  const phone = input.value.replace(/[-\\s()]/g, "");
+  if (!/^0\\d{9,10}$/.test(phone)) { status.textContent = "0から始まる10〜11桁の電話番号を入力してください。"; return; }
   const canvas = await createCodeBaseCanvas(720, 1080), c = canvas.getContext("2d");
-  c.fillStyle = "#08122b";
-  c.fillRect(48, 635, 624, 320);
   const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-  for (let n = 0; n < 90; n++) dot(60 + Math.random() * 600, 645 + Math.random() * 300, 1.5, "#53668f");
+  for (let n = 0; n < 110; n++) dot(55 + Math.random() * 610, 150 + Math.random() * 410, .8 + Math.random() * 1.4, "rgba(220,230,255,.35)");
   const digits = [phone.length - 10, ...phone.padEnd(11, "0"), ...check(phone)];
   digits.forEach((d, col) => {
     const [x, y] = starAt(col, +d);
-    dot(x, y, 7, "#fff6d5");
+    const halo = c.createRadialGradient(x, y, 4, x, y, 14);
+    halo.addColorStop(0, "rgba(255,240,190,.55)"); halo.addColorStop(1, "rgba(255,240,190,0)");
+    dot(x, y, 14, halo); dot(x, y, 4.5 + Math.random() * 2, "#fffbe8");
+    c.fillStyle = "#e9d493"; c.fillRect(x - 11, y - 1, 22, 2); c.fillRect(x - 1, y - 11, 2, 22); dot(x, y, 4, "#fffbe8");
   });
-  const small = document.createElement("canvas");
-  small.width = 360; small.height = 540;
-  const sc = small.getContext("2d");
-  sc.drawImage(canvas, 0, 0, 360, 540);
+  const paper = c.getImageData(0, 0, 720, 1080);
+  for (let i = 0; i < paper.data.length; i += 4) { const grain = (Math.random() - .5) * 22; for (let k = 0; k < 3; k++) paper.data[i + k] = Math.max(0, Math.min(255, paper.data[i + k] + grain)); }
+  c.putImageData(paper, 0, 0);
+  const small = document.createElement("canvas"); small.width = 360; small.height = 540;
+  const sc = small.getContext("2d"); sc.drawImage(canvas, 0, 0, 360, 540);
   if (readStars(sc.getImageData(0, 0, 360, 540)) !== phone) { status.textContent = "カードを作れませんでした。もう一度お試しください。"; return; }
-  $("#photoPreview").src = canvas.toDataURL();
-  $("#cardResult").classList.remove("hidden");
-  input.value = ""; input.disabled = true;
-  $("#makeButton").classList.add("hidden");
-  status.textContent = "月が現れました。";
+  $("#photoPreview").src = canvas.toDataURL(); $("#cardResult").classList.remove("hidden");
+  input.value = ""; input.disabled = true; $("#makeButton").classList.add("hidden"); status.textContent = "月が現れました。";
 };
 function order(list) {
   const p = [...list].sort((a, b) => a[1] - b[1]);
