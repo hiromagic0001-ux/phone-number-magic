@@ -126,6 +126,7 @@ function normalizeGuideFrame(source,zoom=1,shiftX=0,shiftY=0,angle=0,out){
  cw=Math.min(cw,source.width);ch=Math.min(ch,source.height);
  sx=Math.max(0,Math.min(source.width-cw,sx));sy=Math.max(0,Math.min(source.height-ch,sy));
  const ctx=out.getContext("2d",{willReadFrequently:true});
+ ctx.clearRect(0,0,360,540);
  if(Math.abs(angle)<0.001){ctx.drawImage(source,sx,sy,cw,ch,0,0,360,540)}
  else{ctx.save();ctx.translate(180,270);ctx.rotate(angle*Math.PI/180);ctx.drawImage(source,sx,sy,cw,ch,-180,-270,360,540);ctx.restore()}
  return ctx.getImageData(0,0,360,540);
